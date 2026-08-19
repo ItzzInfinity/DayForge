@@ -54,6 +54,12 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_default_size(window, 1280, 720);
 
+  // Names the icon the window itself carries, looked up in the icon theme by
+  // app id (the .deb installs hicolor icons under exactly that name). The
+  // .desktop entry is what the taskbar reads, but this is what alt-tab and
+  // any panel that asks the window directly will use.
+  gtk_window_set_default_icon_name(APPLICATION_ID);
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
