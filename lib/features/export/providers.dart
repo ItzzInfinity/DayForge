@@ -1,6 +1,5 @@
-import 'dart:io';
+import '../../core/platform.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../daily/data/daily_log_repository.dart';
@@ -10,7 +9,7 @@ import 'data/export_saver.dart';
 import 'domain/exporters.dart';
 
 final exportSaverProvider = Provider<ExportSaver>((ref) {
-  if (!kIsWeb && Platform.isAndroid) return ShareExportSaver();
+  if (isAndroid) return ShareExportSaver();
   return DesktopExportSaver();
 });
 

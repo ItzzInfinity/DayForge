@@ -1,10 +1,8 @@
-import 'dart:io' show Platform;
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform.dart';
 import '../../features/auth/providers.dart';
 import '../../firebase_options.dart';
 import 'firestore_gateway.dart';
@@ -12,7 +10,7 @@ import 'native_firestore_gateway.dart';
 import 'rest_firestore_gateway.dart';
 
 final firestoreGatewayProvider = Provider<FirestoreGateway>((ref) {
-  if (!kIsWeb && Platform.isLinux) {
+  if (isLinux) {
     final auth = ref.watch(authRepositoryProvider);
     final gateway = RestFirestoreGateway(
       projectId: DefaultFirebaseOptions.windows.projectId,

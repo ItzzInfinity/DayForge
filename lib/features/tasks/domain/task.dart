@@ -20,15 +20,11 @@ class Task {
     this.reminderTime,
     this.recurrence = const Recurrence.daily(),
     this.completionMode = CompletionMode.fixedWindow,
-    int? targetDays,
+    this._targetDays,
     this.status = TaskStatus.active,
     required this.createdAt,
     required this.updatedAt,
-  }) : // The field is private but the named parameter cannot be, so an
-       // initializing formal is not an option here.
-       // ignore: prefer_initializing_formals
-       _targetDays = targetDays,
-       assert(durationDays >= 1, 'durationDays must be at least 1');
+  }) : assert(durationDays >= 1, 'durationDays must be at least 1');
 
   final String id;
   final String title;

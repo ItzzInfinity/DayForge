@@ -7,7 +7,7 @@ done by the user (tracked in [`../manual-task.md`](../manual-task.md)).
 ```
 export PATH="$HOME/development/flutter/bin:$PATH"
 flutter analyze          # must be clean
-flutter test             # 156 tests as of 2026-08-17, all must pass
+flutter test             # 204 tests as of 2026-12-05, all must pass
 flutter build linux --release
 flutter build apk --debug   # only needed when pubspec/native code changed
 ```

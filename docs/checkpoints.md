@@ -2,6 +2,13 @@
 
 > Resume protocol: read this file first, continue from **Next step**, do not redo completed work, always run the self-check after each task.
 
+## Current state — 2026-12-05 — audit remediation COMPLETE (docs/fix-plan.md, phases 0–6)
+
+- **Current phase:** Audit fixes done and committed in order: critical bugs + completion-event recorder, error handling/date rollover, data integrity + Firestore rules + release signing, live logs + Linux hardening, UI/accessibility, and the leftovers below. **210 tests**, analyze clean, `dart format` clean.
+- **Needs the user:** deploy `firestore.rules` (untested against the emulator — needs JDK 21+); decide when to add `android/key.properties` (docs/release-signing.md — moving off the debug key forces a one-time reinstall); `git push`.
+- **Not done on purpose:** `flutter pub upgrade` (54 lockfile entries are newer; Firebase plugin bumps need an on-device check), skeleton loaders, predictive-back transitions, any web target.
+- **Rules of thumb added:** platform checks go through `lib/core/platform.dart` (never `dart:io` `Platform`); completion taps go through `DailyLogRepository` so they are recorded in `completion_events`; `test/version_sync_test.dart` fails if README or `BuildInfo` disagree with pubspec's version.
+
 ## Current state — 2026-08-19 (session 14) — feedback round 5 COMPLETE (git, keys, versioning, majority rule, build memory, vector icon)
 
 - **Current phase:** All FSD phases + feedback rounds 1–5 done.

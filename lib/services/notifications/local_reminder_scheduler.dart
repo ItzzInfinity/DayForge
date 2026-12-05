@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/platform.dart';
 import '../../core/utils/date_utils.dart';
 import '../../features/daily/data/completion_recorder.dart';
 import '../../features/daily/domain/completion_event.dart';
@@ -197,7 +197,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       final handler = onMarkCompleted;
       if (handler != null) {
         await handler(payload.taskId);
-      } else if (Platform.isAndroid) {
+      } else if (isAndroid) {
         await markCompletedFromBackground(
           payload.taskId,
           target: payload.target,
@@ -214,7 +214,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       'reminders: snoozing id ${response.id} for '
       '${payload.minutes} min',
     );
-    if (Platform.isLinux) {
+    if (isLinux) {
       // No OS scheduling on Linux — an in-app timer re-shows it.
       _linuxTimers[id]?.cancel();
       _linuxTimers[id] = Timer(Duration(minutes: payload.minutes), () {
@@ -251,7 +251,7 @@ class LocalReminderScheduler implements ReminderScheduler {
   Future<bool> requestPermission() async {
     if (kIsWeb) return false;
     await _init();
-    if (Platform.isAndroid) {
+    if (isAndroid) {
       final android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
@@ -303,72 +303,71 @@ class LocalReminderScheduler implements ReminderScheduler {
   static NotificationDetails reminderDetails(
     int snoozeMinutes, {
     ReminderSoundChoice sound = const ReminderSoundChoice(),
-  }) => NotificationDetails(
-    android: AndroidNotificationDetails(
-      sound.channelKey,
-      'Daily reminders (${sound.label})',
-      channelDescription: 'Reminds you to tick your daily tasks',
-      importance: Importance.high,
-      priority: Priority.high,
-      ongoing: true,
-      autoCancel: false,
-      playSound: !sound.isSilent,
-      sound: _androidSound(sound),
-      audioAttributesUsage: sound.alarmVolume
-          ? AudioAttributesUsage.alarm
-          : AudioAttributesUsage.notification,
-      actions: [
-        AndroidNotificationAction(
-          markDoneActionId,
-          'Mark completed',
-          showsUserInterface: false,
-          cancelNotification: true,
-        ),
-        AndroidNotificationAction(
-          snoozeActionId,
-          'Snooze $snoozeMinutes min',
-          showsUserInterface: false,
-          cancelNotification: true,
-        ),
-      ],
-    ),
-    linux: LinuxNotificationDetails(
-      sound: _linuxSound(sound),
-      suppressSound: sound.isSilent,
-      actions: [
-        LinuxNotificationAction(key: markDoneActionId, label: 'Mark completed'),
-        LinuxNotificationAction(
-          key: snoozeActionId,
-          label: 'Snooze $snoozeMinutes min',
-        ),
-      ],
-    ),
-    windows: WindowsNotificationDetails(audio: _windowsAudio(sound)),
-  );
+  }) => _build(sound, snoozeMinutes: snoozeMinutes);
 
   /// Plain details for one-off notifications (test notification / sound
   /// preview): same channel and sound as a real reminder, without the
   /// persistence and action buttons.
   static NotificationDetails _details(ReminderSoundChoice sound) =>
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          sound.channelKey,
-          'Daily reminders (${sound.label})',
-          channelDescription: 'Reminds you to tick your daily tasks',
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: !sound.isSilent,
-          sound: _androidSound(sound),
-          audioAttributesUsage: sound.alarmVolume
-              ? AudioAttributesUsage.alarm
-              : AudioAttributesUsage.notification,
-        ),
-        linux: LinuxNotificationDetails(
-          sound: _linuxSound(sound),
-          suppressSound: sound.isSilent,
-        ),
-        windows: WindowsNotificationDetails(audio: _windowsAudio(sound)),
-      );
+      _build(sound);
+
+  /// The one place channel, sound and platform details are assembled; a
+  /// real reminder passes [snoozeMinutes] and gains persistence + actions.
+  static NotificationDetails _build(
+    ReminderSoundChoice sound, {
+    int? snoozeMinutes,
+  }) {
+    final isReminder = snoozeMinutes != null;
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        sound.channelKey,
+        'Daily reminders (${sound.label})',
+        channelDescription: 'Reminds you to tick your daily tasks',
+        importance: Importance.high,
+        priority: Priority.high,
+        ongoing: isReminder,
+        autoCancel: !isReminder,
+        playSound: !sound.isSilent,
+        sound: _androidSound(sound),
+        audioAttributesUsage: sound.alarmVolume
+            ? AudioAttributesUsage.alarm
+            : AudioAttributesUsage.notification,
+        actions: isReminder
+            ? [
+                const AndroidNotificationAction(
+                  markDoneActionId,
+                  'Mark completed',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+                AndroidNotificationAction(
+                  snoozeActionId,
+                  'Snooze $snoozeMinutes min',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+              ]
+            : null,
+      ),
+      linux: LinuxNotificationDetails(
+        sound: _linuxSound(sound),
+        suppressSound: sound.isSilent,
+        actions: isReminder
+            ? [
+                const LinuxNotificationAction(
+                  key: markDoneActionId,
+                  label: 'Mark completed',
+                ),
+                LinuxNotificationAction(
+                  key: snoozeActionId,
+                  label: 'Snooze $snoozeMinutes min',
+                ),
+              ]
+            : const [],
+      ),
+      windows: WindowsNotificationDetails(audio: _windowsAudio(sound)),
+    );
+  }
 
   String _bodyFor(Task task) => 'Time to tick "${task.title}" for today.';
 
@@ -454,7 +453,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       final times = reminderTimesFor(task, defaultTime: defaultTime);
       var slot = 0;
 
-      if (Platform.isWindows) {
+      if (isWindows) {
         await _scheduleWindowsWeek(
           task: task,
           times: times,
@@ -468,7 +467,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       }
 
       for (final time
-          in Platform.isWindows ? const <({int hour, int minute})>[] : times) {
+          in isWindows ? const <({int hour, int minute})>[] : times) {
         // Windows burns a slot per day per occurrence, so it may run out
         // before the week is up; the next launch schedules the rest.
         if (slot >= notificationSlotsPerTask - 1) break;
@@ -481,7 +480,7 @@ class LocalReminderScheduler implements ReminderScheduler {
         // Ticked already, or the run ends before this slot comes round again.
         if (toDateKey(firstAt).compareTo(task.endDate) > 0) continue;
 
-        if (Platform.isAndroid) {
+        if (isAndroid) {
           await _plugin.zonedSchedule(
             id: baseId + slot,
             title: 'DayForge',
@@ -493,7 +492,7 @@ class LocalReminderScheduler implements ReminderScheduler {
             matchDateTimeComponents: DateTimeComponents.time,
           );
           slot++;
-        } else if (Platform.isLinux) {
+        } else if (isLinux) {
           _scheduleLinuxTimer(
             task,
             time.hour,

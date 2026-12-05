@@ -586,7 +586,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                       subtitle: Text(
                         _reminder == null
                             ? 'None (uses the default reminder time)'
-                            : _reminder!.format(context),
+                            : _hhmm(_reminder!),
                       ),
                       onTap: _pickReminder,
                     ),

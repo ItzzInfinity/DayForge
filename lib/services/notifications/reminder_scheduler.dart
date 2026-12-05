@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/utils/hash.dart';
 import '../../features/tasks/domain/task.dart';
 import 'reminder_sound.dart';
 
@@ -88,14 +89,7 @@ const notificationSlotsPerTask = 64;
 /// Deterministic 24-bit notification id for a task (String.hashCode is not
 /// stable across runs). 24 bits × [notificationSlotsPerTask] stays inside a
 /// signed 32-bit int, which is all Android accepts.
-int stableNotificationId(String taskId) {
-  var hash = 0x811c9dc5; // FNV-1a
-  for (final unit in taskId.codeUnits) {
-    hash ^= unit;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash & 0xFFFFFF;
-}
+int stableNotificationId(String taskId) => fnv1a32(taskId) & 0xFFFFFF;
 
 /// The next wall-clock occurrence of [hour]:[minute] strictly after [now].
 DateTime nextOccurrence(DateTime now, int hour, int minute) {

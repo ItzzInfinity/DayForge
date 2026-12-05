@@ -7,6 +7,8 @@
 /// platform-specific notification details lives in LocalReminderScheduler.
 library;
 
+import '../../core/utils/hash.dart';
+
 class ReminderSound {
   const ReminderSound({
     required this.id,
@@ -148,13 +150,5 @@ class ReminderSoundChoice {
   );
 }
 
-/// FNV-1a — String.hashCode is not stable across runs, and this value ends up
-/// in a persisted Android channel id.
-String _stableHash(String value) {
-  var hash = 0x811c9dc5;
-  for (final unit in value.codeUnits) {
-    hash ^= unit;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash.toRadixString(16);
-}
+/// Persisted in an Android channel id, so it must be stable across runs.
+String _stableHash(String value) => fnv1a32(value).toRadixString(16);

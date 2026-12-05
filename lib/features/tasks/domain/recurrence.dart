@@ -24,12 +24,8 @@ class Recurrence {
     required this.startTime,
     required this.endTime,
     required this.intervalMinutes,
-    int? targetPerDay,
+    this._targetPerDay,
   }) : kind = RecurrenceKind.intraday,
-       // The field is private but the named parameter cannot be, so an
-       // initializing formal is not an option here.
-       // ignore: prefer_initializing_formals
-       _targetPerDay = targetPerDay,
        assert(intervalMinutes >= 1, 'interval must be at least a minute');
 
   final RecurrenceKind kind;

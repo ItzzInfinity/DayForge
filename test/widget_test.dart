@@ -1,3 +1,4 @@
+import 'package:advanced_todo/core/build_info.dart';
 import 'package:advanced_todo/app/reminder_sync.dart';
 import 'dart:convert';
 
@@ -710,7 +711,10 @@ void main() {
 
     // Tests run without the Makefile's --dart-define stamps, so this is the
     // unstamped case; release artifacts show "build <count>.<sha>".
-    expect(find.text('DayForge 1.0.0 (dev build)'), findsOneWidget);
+    expect(
+      find.text('DayForge ${BuildInfo.version} (dev build)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('settings test-notification tile fires an immediate one', (

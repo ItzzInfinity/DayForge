@@ -63,33 +63,10 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     AppSettings settings,
   ) async {
-    final controller = TextEditingController(
-      text: settings.defaultDurationDays.toString(),
-    );
     final days = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Default task duration'),
-        content: TextField(
-          key: const Key('default-duration-field'),
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(suffixText: 'days'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('default-duration-save'),
-            onPressed: () =>
-                Navigator.of(context).pop(int.tryParse(controller.text.trim())),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (context) =>
+          _DurationDialog(initialDays: settings.defaultDurationDays),
     );
     if (days == null || days < 1) return;
     if (!context.mounted) return;
@@ -474,6 +451,56 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The default-duration prompt. A StatefulWidget so it owns (and disposes)
+/// its text controller with the dialog's own lifecycle — disposing one from
+/// the caller races the dialog's exit animation.
+class _DurationDialog extends StatefulWidget {
+  const _DurationDialog({required this.initialDays});
+
+  final int initialDays;
+
+  @override
+  State<_DurationDialog> createState() => _DurationDialogState();
+}
+
+class _DurationDialogState extends State<_DurationDialog> {
+  late final _controller = TextEditingController(
+    text: widget.initialDays.toString(),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Default task duration'),
+      content: TextField(
+        key: const Key('default-duration-field'),
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(suffixText: 'days'),
+        autofocus: true,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('default-duration-save'),
+          onPressed: () =>
+              Navigator.of(context).pop(int.tryParse(_controller.text.trim())),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

@@ -1,7 +1,5 @@
-import 'dart:io' show Platform;
-
+import '../../core/platform.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../firebase_options.dart';
@@ -13,7 +11,7 @@ import 'domain/app_user.dart';
 import 'domain/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  if (!kIsWeb && Platform.isLinux) {
+  if (isLinux) {
     // No native Firebase SDK on Linux; the windows (web-type) app config
     // carries the API key the REST endpoints need. See docs/architecture.md.
     final repo = RestAuthRepository(
