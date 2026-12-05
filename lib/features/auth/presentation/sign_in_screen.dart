@@ -156,6 +156,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     'assets/icon/dayforge.png',
                     width: 96,
                     height: 96,
+                    // The wordmark right below already says "DayForge".
+                    excludeFromSemantics: true,
                     filterQuality: FilterQuality.medium,
                   ),
                   const SizedBox(height: 16),

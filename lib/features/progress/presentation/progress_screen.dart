@@ -37,6 +37,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         heroTag: 'fab-progress',
       ),
       body: ContentWidth(
+        wide: true,
         child: tasksAsync.when(
           data: (tasks) {
             final tracked = [
@@ -63,52 +64,84 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             // Top third of the screen: the GitHub-style activity grid; the
             // per-task cards scroll below it.
             return LayoutBuilder(
-              builder: (context, constraints) => Column(
-                children: [
-                  if (categories.isNotEmpty)
-                    SizedBox(
-                      height: 48,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        children: [
-                          for (final category in categories)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8, top: 8),
-                              child: FilterChip(
-                                key: Key('progress-cat-$category'),
-                                label: Text(category),
-                                selected: _categoryFilter == category,
-                                onSelected: (selected) => setState(
-                                  () => _categoryFilter = selected
-                                      ? category
-                                      : null,
+              builder: (context, constraints) {
+                final chips = categories.isEmpty
+                    ? null
+                    : SizedBox(
+                        height: 48,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          children: [
+                            for (final category in categories)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: 8,
+                                  top: 8,
                                 ),
-                                visualDensity: VisualDensity.compact,
+                                child: FilterChip(
+                                  key: Key('progress-cat-$category'),
+                                  label: Text(category),
+                                  selected: _categoryFilter == category,
+                                  onSelected: (selected) => setState(
+                                    () => _categoryFilter = selected
+                                        ? category
+                                        : null,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
                               ),
-                            ),
+                          ],
+                        ),
+                      );
+                final cards = visible.isEmpty
+                    ? const Center(child: Text('No tasks in this category.'))
+                    : ListView(
+                        // Bottom room so the + button never covers the last
+                        // card.
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+                        children: [
+                          for (final task in visible) _ProgressCard(task: task),
                         ],
+                      );
+                // Big windows: the activity grid sits beside the task cards
+                // instead of leaving wide empty bands around a thin column.
+                if (constraints.maxWidth >= ContentWidth.twoColumnBreakpoint) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          children: [
+                            ?chips,
+                            SizedBox(
+                              height: (constraints.maxHeight / 2).clamp(
+                                220.0,
+                                360.0,
+                              ),
+                              child: _ActivityHeatmap(tasks: visible),
+                            ),
+                          ],
+                        ),
                       ),
+                      Expanded(flex: 6, child: cards),
+                    ],
+                  );
+                }
+                // Top third of the screen: the GitHub-style activity grid;
+                // the per-task cards scroll below it.
+                return Column(
+                  children: [
+                    ?chips,
+                    SizedBox(
+                      height: (constraints.maxHeight / 3).clamp(150.0, 280.0),
+                      child: _ActivityHeatmap(tasks: visible),
                     ),
-                  SizedBox(
-                    height: (constraints.maxHeight / 3).clamp(150.0, 280.0),
-                    child: _ActivityHeatmap(tasks: visible),
-                  ),
-                  Expanded(
-                    child: visible.isEmpty
-                        ? const Center(
-                            child: Text('No tasks in this category.'),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.all(8),
-                            children: [
-                              for (final task in visible)
-                                _ProgressCard(task: task),
-                            ],
-                          ),
-                  ),
-                ],
-              ),
+                    Expanded(child: cards),
+                  ],
+                );
+              },
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -175,46 +208,64 @@ class _ActivityHeatmap extends ConsumerWidget {
                   // needs to scroll.
                   const labelW = 16.0;
                   final gridW = math.max(0.0, constraints.maxWidth - labelW);
-                  final maxSlot = (constraints.maxHeight / 7).clamp(8.0, 36.0);
+                  // Room for the month labels above the grid.
+                  const monthH = 14.0;
+                  final maxSlot = ((constraints.maxHeight - monthH) / 7).clamp(
+                    8.0,
+                    36.0,
+                  );
                   final weekCount = (gridW / maxSlot).floor().clamp(8, 53);
                   final slot = math.min(gridW / weekCount, maxSlot);
                   final cell = slot - 2;
                   final weeks = heatmapWeeks(today, weeks: weekCount);
-                  return Row(
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
+                      _monthLabels(theme, weeks, slot, labelW, monthH),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final label in _weekdayLabels)
-                            SizedBox(
-                              height: slot,
-                              width: labelW,
-                              child: Text(
-                                label,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontSize: (cell * 0.55).clamp(6.0, 11.0),
-                                  color: scheme.onSurfaceVariant,
+                          Column(
+                            children: [
+                              for (final label in _weekdayLabels)
+                                SizedBox(
+                                  height: slot,
+                                  width: labelW,
+                                  // Decorative axis letters ("M W F S").
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      label,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: (cell * 0.55).clamp(
+                                              6.0,
+                                              11.0,
+                                            ),
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                            ],
+                          ),
+                          for (final week in weeks)
+                            Column(
+                              children: [
+                                for (final dateKey in week)
+                                  dateKey.compareTo(todayKey) > 0
+                                      ? SizedBox(width: slot, height: slot)
+                                      : _heatCell(
+                                          scheme,
+                                          cell,
+                                          dateKey,
+                                          counts[dateKey] ?? 0,
+                                          maxTicks,
+                                          dateKey == todayKey,
+                                        ),
+                              ],
                             ),
                         ],
                       ),
-                      for (final week in weeks)
-                        Column(
-                          children: [
-                            for (final dateKey in week)
-                              dateKey.compareTo(todayKey) > 0
-                                  ? SizedBox(width: slot, height: slot)
-                                  : _heatCell(
-                                      scheme,
-                                      cell,
-                                      dateKey,
-                                      counts[dateKey] ?? 0,
-                                      maxTicks,
-                                      dateKey == todayKey,
-                                    ),
-                          ],
-                        ),
                     ],
                   );
                 },
@@ -256,6 +307,55 @@ class _ActivityHeatmap extends ConsumerWidget {
     );
   }
 
+  static const _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
+  ];
+
+  /// One label at the first week of each month, aligned with its column.
+  Widget _monthLabels(
+    ThemeData theme,
+    List<List<String>> weeks,
+    double slot,
+    double labelW,
+    double height,
+  ) {
+    int? previous;
+    return SizedBox(
+      height: height,
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            SizedBox(width: labelW),
+            for (final week in weeks)
+              () {
+                final month = int.parse(week.first.substring(5, 7));
+                final show = month != previous;
+                previous = month;
+                return SizedBox(
+                  width: slot,
+                  child: show
+                      ? OverflowBox(
+                          maxWidth: slot * 3,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _monthNames[month - 1],
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : null,
+                );
+              }(),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _heatCell(
     ColorScheme scheme,
     double size,
@@ -267,6 +367,8 @@ class _ActivityHeatmap extends ConsumerWidget {
     final level = heatLevel(ticks, maxTicks);
     return Tooltip(
       message: '$ticks done · $dateKey',
+      // Touch screens have no hover: a tap shows the callout too.
+      triggerMode: TooltipTriggerMode.tap,
       waitDuration: const Duration(milliseconds: 300),
       child: Container(
         key: ValueKey('heat-$dateKey'),

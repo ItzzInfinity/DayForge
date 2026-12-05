@@ -24,6 +24,7 @@ class TaskDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(task.title)),
       body: ContentWidth(
+        wide: true,
         child: logsAsync.when(
           data: (logs) => _DetailBody(task: task, logs: logs, today: today),
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -62,109 +63,137 @@ class _DetailBody extends StatelessWidget {
     final months = monthsInRange(task.startDate, task.endDate);
     final history = logs.reversed.toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (task.description != null) ...[
-          Text(task.description!),
-          const SizedBox(height: 8),
-        ],
+    final calendar = <Widget>[
+      for (final m in months) ...[
         Text(
-          '${task.startDate} → ${task.endDate} · ${task.durationDays} days'
-          '${task.categoryLabel != null ? ' · ${task.categoryLabel}' : ''}',
-          style: Theme.of(context).textTheme.bodySmall,
+          '${monthNames[m.month - 1]} ${m.year}',
+          style: Theme.of(context).textTheme.titleSmall,
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            if (progress.currentStreak > 0) ...[
-              Chip(
-                avatar: const Icon(Icons.local_fire_department, size: 18),
-                label: Text(
-                  '${progress.currentStreak} day'
-                  '${progress.currentStreak == 1 ? '' : 's'}',
+        const SizedBox(height: 4),
+        // Cap the grid width so day circles keep a readable proportion on
+        // wide desktop windows instead of huge circles with tiny numbers.
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _WeekdayHeader(),
+                GridView.count(
+                  crossAxisCount: 7,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    for (final cell in monthCells(m.year, m.month))
+                      cell == null
+                          ? const SizedBox.shrink()
+                          : _DayCell(
+                              dateKey: toDateKey(cell),
+                              day: cell.day,
+                              status: dayStatus(
+                                dateKey: toDateKey(cell),
+                                task: task,
+                                completedDates: completedDates,
+                                todayKey: todayKey,
+                              ),
+                              log: logsByDate[toDateKey(cell)],
+                            ),
+                  ],
                 ),
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(
-                progress.elapsedDays == 0
-                    ? 'Starts ${task.startDate}'
-                    : '${progress.completedDays} of ${progress.elapsedDays} '
-                          'days done · $percent%',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 16),
-        for (final m in months) ...[
-          Text(
-            '${monthNames[m.month - 1]} ${m.year}',
-            style: Theme.of(context).textTheme.titleSmall,
+      ],
+    ];
+    final historySection = <Widget>[
+      Text('History', style: Theme.of(context).textTheme.titleSmall),
+      if (history.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Text('Nothing logged yet.'),
+        ),
+      for (final log in history)
+        ListTile(
+          key: ValueKey('history-${log.date}'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            log.completed ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: log.completed
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outline,
           ),
-          const SizedBox(height: 4),
-          // Cap the grid width so day circles keep a readable proportion on
-          // wide desktop windows instead of huge circles with tiny numbers.
-          Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          title: Text(log.date),
+          subtitle: log.remark.isEmpty ? null : Text(log.remark),
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final sideBySide = box.maxWidth >= ContentWidth.twoColumnBreakpoint;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (task.description != null) ...[
+              Text(task.description!),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              '${task.startDate} → ${task.endDate} · ${task.durationDays} days'
+              '${task.categoryLabel != null ? ' · ${task.categoryLabel}' : ''}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (progress.currentStreak > 0) ...[
+                  Chip(
+                    avatar: const Icon(Icons.local_fire_department, size: 18),
+                    label: Text(
+                      '${progress.currentStreak} day'
+                      '${progress.currentStreak == 1 ? '' : 's'}',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    progress.elapsedDays == 0
+                        ? 'Starts ${task.startDate}'
+                        : '${progress.completedDays} of ${progress.elapsedDays} '
+                              'days done · $percent%',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (sideBySide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _WeekdayHeader(),
-                  GridView.count(
-                    crossAxisCount: 7,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      for (final cell in monthCells(m.year, m.month))
-                        cell == null
-                            ? const SizedBox.shrink()
-                            : _DayCell(
-                                dateKey: toDateKey(cell),
-                                day: cell.day,
-                                status: dayStatus(
-                                  dateKey: toDateKey(cell),
-                                  task: task,
-                                  completedDates: completedDates,
-                                  todayKey: todayKey,
-                                ),
-                                log: logsByDate[toDateKey(cell)],
-                              ),
-                    ],
+                  Expanded(child: Column(children: calendar)),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: historySection,
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        const Divider(),
-        Text('History', style: Theme.of(context).textTheme.titleSmall),
-        if (history.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Nothing logged yet.'),
-          ),
-        for (final log in history)
-          ListTile(
-            key: ValueKey('history-${log.date}'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              log.completed ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: log.completed
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.outline,
-            ),
-            title: Text(log.date),
-            subtitle: log.remark.isEmpty ? null : Text(log.remark),
-          ),
-      ],
+              )
+            else ...[
+              ...calendar,
+              const Divider(),
+              ...historySection,
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -217,43 +246,57 @@ class _DayCell extends StatelessWidget {
       ),
       DayStatus.outOfRange => (null, scheme.outlineVariant, null),
     };
-    return Padding(
-      padding: const EdgeInsets.all(3),
-      child: InkWell(
-        key: ValueKey('cal-$dateKey'),
-        customBorder: const CircleBorder(),
-        onTap: status == DayStatus.outOfRange
-            ? null
-            : () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(dateKey),
-                  content: Text(switch ((status, log?.remark ?? '')) {
-                    (DayStatus.completed, '') => 'Completed.',
-                    (DayStatus.completed, final r) => 'Completed — $r',
-                    (DayStatus.missed, '') => 'Missed.',
-                    (DayStatus.missed, final r) => 'Missed — $r',
-                    (DayStatus.pending, _) => 'Today — not ticked yet.',
-                    _ => 'Scheduled.',
-                  }),
+    final remark = log?.remark ?? '';
+    final statusLabel = switch (status) {
+      DayStatus.completed => 'completed',
+      DayStatus.missed => 'missed',
+      DayStatus.pending => 'today, not ticked yet',
+      _ => 'scheduled',
+    };
+    return Semantics(
+      button: status != DayStatus.outOfRange,
+      label: status == DayStatus.outOfRange
+          ? null
+          : '$dateKey, $statusLabel${remark.isEmpty ? '' : ', note: $remark'}',
+      excludeSemantics: status != DayStatus.outOfRange,
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: InkWell(
+          key: ValueKey('cal-$dateKey'),
+          customBorder: const CircleBorder(),
+          onTap: status == DayStatus.outOfRange
+              ? null
+              : () => showDialog<void>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text(dateKey),
+                    content: Text(switch ((status, log?.remark ?? '')) {
+                      (DayStatus.completed, '') => 'Completed.',
+                      (DayStatus.completed, final r) => 'Completed — $r',
+                      (DayStatus.missed, '') => 'Missed.',
+                      (DayStatus.missed, final r) => 'Missed — $r',
+                      (DayStatus.pending, _) => 'Today — not ticked yet.',
+                      _ => 'Scheduled.',
+                    }),
+                  ),
                 ),
-              ),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: background,
-            shape: BoxShape.circle,
-            border: border == null ? null : Border.all(color: border),
-          ),
-          // Scale the day number with the circle so it stays readable at
-          // any cell size (was a fixed small style lost in big circles).
-          child: LayoutBuilder(
-            builder: (context, constraints) => Center(
-              child: Text(
-                '$day',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w500,
-                  fontSize: (constraints.maxWidth * 0.4).clamp(12.0, 22.0),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: background,
+              shape: BoxShape.circle,
+              border: border == null ? null : Border.all(color: border),
+            ),
+            // Scale the day number with the circle so it stays readable at
+            // any cell size (was a fixed small style lost in big circles).
+            child: LayoutBuilder(
+              builder: (context, constraints) => Center(
+                child: Text(
+                  '$day',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
+                    fontSize: (constraints.maxWidth * 0.4).clamp(12.0, 22.0),
+                  ),
                 ),
               ),
             ),

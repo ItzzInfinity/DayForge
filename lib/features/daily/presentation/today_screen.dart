@@ -29,6 +29,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// about what's left (or the celebration once everything is done).
   bool _showCompleted = false;
 
+  /// Tasks ticked a moment ago: they stay in place, fading, for a beat
+  /// before sinking into "Completed today", so the tick is seen rather than
+  /// the card teleporting away. Ids leave the set when the fade ends.
+  final _lingering = <String>{};
+  Set<String> _lastPending = {};
+
   @override
   Widget build(BuildContext context) {
     final date = ref.watch(currentDateProvider);
@@ -60,97 +66,128 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         heroTag: 'fab-today',
       ),
       body: ContentWidth(
-        child: tasksAsync.when(
-          data: (tasks) {
-            if (tasks.isEmpty) return const _OnboardingEmpty();
-            final active = [
-              for (final task in tasks)
-                if (task.isActiveOn(date)) task,
-            ];
-            if (active.isEmpty) {
-              return const Center(
-                child: Text(
-                  'Nothing scheduled for today.\n'
-                  'Your tasks have ended, start later, or are paused — '
-                  'see the Tasks tab.',
-                  textAlign: TextAlign.center,
-                ),
-              );
-            }
-            // Ticked tasks sink below the pending ones so the focus stays on
-            // what's left; a banner celebrates when everything is done.
-            final logs = {
-              for (final task in active)
-                task.id: ref.watch(todayLogProvider(task.id)),
-            };
-            bool done(Task task) => logs[task.id]?.value?.completed ?? false;
-            final pending = [
-              for (final task in active)
-                if (!done(task)) task,
-            ];
-            final completed = [
-              for (final task in active)
-                if (done(task)) task,
-            ];
-            final allDone =
-                pending.isEmpty && logs.values.every((log) => log.hasValue);
+        wide: true,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final twoColumns = box.maxWidth >= ContentWidth.twoColumnBreakpoint;
+            return tasksAsync.when(
+              data: (tasks) {
+                if (tasks.isEmpty) return const _OnboardingEmpty();
+                final active = [
+                  for (final task in tasks)
+                    if (task.isActiveOn(date)) task,
+                ];
+                if (active.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'Nothing scheduled for today.\n'
+                      'Your tasks have ended, start later, or are paused — '
+                      'see the Tasks tab.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+                // Ticked tasks sink below the pending ones so the focus stays on
+                // what's left; a banner celebrates when everything is done.
+                final logs = {
+                  for (final task in active)
+                    task.id: ref.watch(todayLogProvider(task.id)),
+                };
+                bool done(Task task) =>
+                    logs[task.id]?.value?.completed ?? false;
+                final pendingNow = {
+                  for (final task in active)
+                    if (!done(task)) task.id,
+                };
+                // Pending → done since the last build: hold the card in place.
+                _lingering.addAll(
+                  _lastPending
+                      .difference(pendingNow)
+                      .where((id) => active.any((t) => t.id == id)),
+                );
+                _lastPending = pendingNow;
+                _lingering.removeWhere((id) => !active.any((t) => t.id == id));
+                final pending = [
+                  for (final task in active)
+                    if (!done(task) || _lingering.contains(task.id)) task,
+                ];
+                final completed = [
+                  for (final task in active)
+                    if (done(task) && !_lingering.contains(task.id)) task,
+                ];
+                final allDone =
+                    pending.isEmpty && logs.values.every((log) => log.hasValue);
 
-            final completedSection = <Widget>[
-              if (completed.isNotEmpty)
-                _CompletedHeader(
-                  count: completed.length,
-                  expanded: _showCompleted,
-                  onToggle: () =>
-                      setState(() => _showCompleted = !_showCompleted),
-                ),
-              if (_showCompleted)
-                for (final task in completed)
-                  _TodayCard(task: task, dateKey: dateKey),
-            ];
+                final completedSection = <Widget>[
+                  if (completed.isNotEmpty)
+                    _CompletedHeader(
+                      count: completed.length,
+                      expanded: _showCompleted,
+                      onToggle: () =>
+                          setState(() => _showCompleted = !_showCompleted),
+                    ),
+                  if (_showCompleted)
+                    for (final task in completed)
+                      _TodayCard(task: task, dateKey: dateKey),
+                ];
 
-            if (allDone) {
-              // Everything ticked: celebrate front and centre; the completed
-              // cards stay tucked behind the toggle.
-              if (!_showCompleted) {
-                return Column(
+                if (allDone) {
+                  // Everything ticked: celebrate front and centre; the completed
+                  // cards stay tucked behind the toggle.
+                  if (!_showCompleted) {
+                    return Column(
+                      children: [
+                        const _DailyQuoteCard(),
+                        const Expanded(
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: _AllDoneBanner(),
+                            ),
+                          ),
+                        ),
+                        ...completedSection,
+                        const SizedBox(height: 8),
+                      ],
+                    );
+                  }
+                  return ListView(
+                    // Bottom room so the + button never covers the last card.
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+                    children: [
+                      const _DailyQuoteCard(),
+                      const _AllDoneBanner(),
+                      ...completedSection,
+                    ],
+                  );
+                }
+
+                return ListView(
+                  // Bottom room so the + button never covers the last card.
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
                   children: [
                     const _DailyQuoteCard(),
-                    const Expanded(
-                      child: Center(
-                        child: SingleChildScrollView(child: _AllDoneBanner()),
-                      ),
-                    ),
+                    ...inColumns([
+                      for (final task in pending)
+                        _LingerFade(
+                          key: ValueKey('linger-${task.id}'),
+                          lingering: _lingering.contains(task.id),
+                          onDone: () =>
+                              setState(() => _lingering.remove(task.id)),
+                          child: _TodayCard(task: task, dateKey: dateKey),
+                        ),
+                    ], twoColumns: twoColumns),
                     ...completedSection,
-                    const SizedBox(height: 8),
                   ],
                 );
-              }
-              return ListView(
-                padding: const EdgeInsets.all(8),
-                children: [
-                  const _DailyQuoteCard(),
-                  const _AllDoneBanner(),
-                  ...completedSection,
-                ],
-              );
-            }
-
-            return ListView(
-              padding: const EdgeInsets.all(8),
-              children: [
-                const _DailyQuoteCard(),
-                for (final task in pending)
-                  _TodayCard(task: task, dateKey: dateKey),
-                ...completedSection,
-              ],
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => ErrorRetry(
+                message: 'Could not load your tasks.',
+                error: error,
+                onRetry: () => ref.invalidate(tasksProvider),
+              ),
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => ErrorRetry(
-            message: 'Could not load your tasks.',
-            error: error,
-            onRetry: () => ref.invalidate(tasksProvider),
-          ),
         ),
       ),
     );
@@ -264,24 +301,33 @@ class _CompletedHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      key: const Key('completed-toggle'),
-      onTap: onToggle,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Row(
-          children: [
-            Text(
-              'Completed today ($count)',
-              key: const Key('completed-header'),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const Spacer(),
-            Icon(
-              expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
-              size: 20,
-            ),
-          ],
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: InkWell(
+        key: const Key('completed-toggle'),
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                'Completed today ($count)',
+                key: const Key('completed-header'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const Spacer(),
+              // Turns instead of swapping glyphs, so the toggle reads as one
+              // control changing state.
+              AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const ExcludeSemantics(
+                  child: Icon(Icons.keyboard_arrow_up, size: 20),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -312,7 +358,9 @@ class _AllDoneBanner extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              const Text('🎉', style: TextStyle(fontSize: 40)),
+              const ExcludeSemantics(
+                child: Text('🎉', style: TextStyle(fontSize: 40)),
+              ),
               const SizedBox(height: 8),
               Text(
                 'All done for today!',
@@ -333,6 +381,33 @@ class _AllDoneBanner extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fades a just-ticked card, then reports back so the screen can move it
+/// into "Completed today". Frame-driven (no Timer), so it settles under
+/// `pumpAndSettle` and never outlives its widget.
+class _LingerFade extends StatelessWidget {
+  const _LingerFade({
+    super.key,
+    required this.lingering,
+    required this.onDone,
+    required this.child,
+  });
+
+  final bool lingering;
+  final VoidCallback onDone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: lingering ? 0.35 : 1,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeIn,
+      onEnd: lingering ? onDone : null,
+      child: child,
     );
   }
 }
@@ -476,19 +551,7 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
       await repo.setCompleted(widget.task.id, widget.dateKey, completed: value);
       ref.invalidate(todayLogProvider(widget.task.id));
       ref.invalidate(taskLogsProvider(widget.task.id));
-      if (value && mounted) {
-        final quote = encouragementQuote();
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                '✓ ${quote.text}'
-                '${quote.author.isEmpty ? '' : ' — ${quote.author}'}',
-              ),
-            ),
-          );
-      }
+      if (value && mounted) _showEncouragement();
     } catch (_) {
       if (!mounted) return;
       setState(() => _completed = !value);
@@ -548,6 +611,7 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
+          duration: const Duration(milliseconds: 2500),
           content: Text(
             '✓ ${quote.text}'
             '${quote.author.isEmpty ? '' : ' — ${quote.author}'}',
@@ -599,7 +663,7 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
           IconButton(
             key: ValueKey('untick-${widget.task.id}'),
             icon: const Icon(Icons.remove),
-            tooltip: 'Undo one',
+            tooltip: 'Undo one ${widget.task.title}',
             onPressed: _count == 0 ? null : () => _tick(-1),
           ),
           Text(
@@ -613,7 +677,7 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
           IconButton(
             key: ValueKey('tick-${widget.task.id}'),
             icon: const Icon(Icons.add),
-            tooltip: 'Record one',
+            tooltip: 'Record one ${widget.task.title}',
             onPressed: _count >= max ? null : () => _tick(1),
           ),
         ],
@@ -647,10 +711,25 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
             child: TextField(
               key: ValueKey('remark-${widget.task.id}'),
               controller: _remark,
-              decoration: const InputDecoration(
-                hintText: 'Optional note for today (how did it go?)',
+              // A compact pill rather than a bare underline repeated on every
+              // card: it reads as one quiet "add a note" action until used.
+              decoration: InputDecoration(
+                hintText: 'Add note…',
+                prefixIcon: const Icon(Icons.edit_note, size: 18),
+                prefixIconConstraints: const BoxConstraints(minWidth: 36),
                 isDense: true,
-                border: UnderlineInputBorder(),
+                filled: true,
+                fillColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
               ),
               textInputAction: TextInputAction.done,
               onChanged: (_) {

@@ -24,8 +24,24 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell>
+    with SingleTickerProviderStateMixin {
   int _index = 0;
+
+  /// Fades the newly selected tab in. The tabs stay mounted in an
+  /// IndexedStack (their scroll positions and typing survive), so this is a
+  /// fade of the stack as a whole, not a switcher between two copies.
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+
+  @override
+  void dispose() {
+    _tabFade.dispose();
+    super.dispose();
+  }
 
   /// Current tutorial stop; null = tour not running.
   int? _tutorialStep;
@@ -88,7 +104,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ),
   ];
 
-  void _select(int index) => setState(() => _index = index);
+  void _select(int index) {
+    if (index != _index) _tabFade.forward(from: 0);
+    setState(() => _index = index);
+  }
 
   void _finishTutorial() {
     setState(() => _tutorialStep = null);
@@ -107,6 +126,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       return;
     }
     // Switch to the spotlighted tab so the user sees what's described.
+    _tabFade.forward(from: 0);
     setState(() {
       _tutorialStep = step + 1;
       _index = step + 1;
@@ -129,7 +149,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
 
     final wide = MediaQuery.sizeOf(context).width >= HomeShell.wideBreakpoint;
-    final body = IndexedStack(index: _index, children: _screens);
+    final body = FadeTransition(
+      opacity: _tabFade,
+      child: IndexedStack(index: _index, children: _screens),
+    );
 
     final Widget shell;
     if (wide) {

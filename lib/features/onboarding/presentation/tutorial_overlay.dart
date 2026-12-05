@@ -72,8 +72,23 @@ class TutorialOverlay extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
-              child: CustomPaint(
-                painter: _SpotlightPainter(center: center, radius: radius),
+              // The spotlight glides to the next target instead of snapping.
+              child: TweenAnimationBuilder<Offset>(
+                tween: Tween<Offset>(end: center),
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                builder: (context, animatedCenter, _) =>
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: radius),
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                      builder: (context, animatedRadius, _) => CustomPaint(
+                        painter: _SpotlightPainter(
+                          center: animatedCenter,
+                          radius: animatedRadius,
+                        ),
+                      ),
+                    ),
               ),
             ),
           ),

@@ -24,8 +24,15 @@ class TasksScreen extends ConsumerStatefulWidget {
 
 class _TasksScreenState extends ConsumerState<TasksScreen> {
   String _query = '';
+  final _search = TextEditingController();
   TaskStatus? _statusFilter = TaskStatus.active;
   String? _categoryFilter;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   List<Task> _filtered(List<Task> tasks) {
     final query = _query.trim().toLowerCase();
@@ -75,11 +82,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: TextField(
                     key: const Key('task-search'),
-                    decoration: const InputDecoration(
+                    controller: _search,
+                    decoration: InputDecoration(
                       hintText: 'Search tasks…',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              key: const Key('task-search-clear'),
+                              icon: const Icon(Icons.clear),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
                       isDense: true,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (v) => setState(() => _query = v),
                   ),

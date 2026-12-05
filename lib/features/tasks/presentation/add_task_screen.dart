@@ -411,7 +411,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                             ),
                             ButtonSegment(
                               value: true,
-                              label: Text('Many times a day'),
+                              label: Text('Several times'),
                               icon: Icon(Icons.repeat),
                             ),
                           ],
@@ -420,143 +420,158 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                             () => _repeatsIntraday = selection.first,
                           ),
                         ),
-                        if (_repeatsIntraday) ...[
-                          const SizedBox(height: 8),
-                          Row(
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          alignment: Alignment.topCenter,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                child: ListTile(
-                                  key: const Key('task-window-start'),
-                                  contentPadding: EdgeInsets.zero,
-                                  title: const Text('From'),
-                                  subtitle: Text(_hhmm(_windowStart)),
-                                  onTap: () => _pickWindowTime(start: true),
+                              if (_repeatsIntraday) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ListTile(
+                                        key: const Key('task-window-start'),
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('From'),
+                                        subtitle: Text(_hhmm(_windowStart)),
+                                        onTap: () =>
+                                            _pickWindowTime(start: true),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: ListTile(
+                                        key: const Key('task-window-end'),
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Until'),
+                                        subtitle: Text(_hhmm(_windowEnd)),
+                                        onTap: () =>
+                                            _pickWindowTime(start: false),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              Expanded(
-                                child: ListTile(
-                                  key: const Key('task-window-end'),
-                                  contentPadding: EdgeInsets.zero,
-                                  title: const Text('Until'),
-                                  subtitle: Text(_hhmm(_windowEnd)),
-                                  onTap: () => _pickWindowTime(start: false),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SegmentedButton<bool>(
-                            key: const Key('task-repeat-by'),
-                            segments: const [
-                              ButtonSegment(
-                                value: false,
-                                label: Text('Every…'),
-                                icon: Icon(Icons.timelapse),
-                              ),
-                              ButtonSegment(
-                                value: true,
-                                label: Text('N times a day'),
-                                icon: Icon(Icons.tag),
-                              ),
-                            ],
-                            selected: {_byCount},
-                            onSelectionChanged: (selection) =>
-                                setState(() => _byCount = selection.first),
-                          ),
-                          const SizedBox(height: 8),
-                          if (_byCount)
-                            DropdownButtonFormField<int>(
-                              key: const Key('task-reps'),
-                              initialValue: _repsPerDay,
-                              decoration: const InputDecoration(
-                                labelText: 'Times a day',
-                                helperText:
-                                    'Spread evenly across the window above',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: [
-                                for (
-                                  var n = 1;
-                                  n <= Recurrence.maxOccurrencesPerDay;
-                                  n++
-                                )
-                                  DropdownMenuItem(
-                                    value: n,
-                                    child: Text('$n× a day'),
+                                SegmentedButton<bool>(
+                                  key: const Key('task-repeat-by'),
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: false,
+                                      label: Text('Every…'),
+                                      icon: Icon(Icons.timelapse),
+                                    ),
+                                    ButtonSegment(
+                                      value: true,
+                                      label: Text('N times a day'),
+                                      icon: Icon(Icons.tag),
+                                    ),
+                                  ],
+                                  selected: {_byCount},
+                                  onSelectionChanged: (selection) => setState(
+                                    () => _byCount = selection.first,
                                   ),
-                              ],
-                              onChanged: (v) => setState(
-                                () => _repsPerDay = v ?? _repsPerDay,
-                              ),
-                            )
-                          else
-                            DropdownButtonFormField<int>(
-                              key: const Key('task-interval'),
-                              initialValue: _intervalMinutes,
-                              decoration: const InputDecoration(
-                                labelText: 'Remind me every',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: [
-                                for (final minutes in intervalChoices)
-                                  DropdownMenuItem(
-                                    value: minutes,
-                                    child: Text(
-                                      minutes < 60
-                                          ? '$minutes minutes'
-                                          : minutes % 60 == 0
-                                          ? '${minutes ~/ 60} hour'
-                                                '${minutes == 60 ? '' : 's'}'
-                                          : '${minutes ~/ 60}h '
-                                                '${minutes % 60}m',
+                                ),
+                                const SizedBox(height: 8),
+                                if (_byCount)
+                                  DropdownButtonFormField<int>(
+                                    key: const Key('task-reps'),
+                                    initialValue: _repsPerDay,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Times a day',
+                                      helperText:
+                                          'Spread evenly across the window above',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      for (
+                                        var n = 1;
+                                        n <= Recurrence.maxOccurrencesPerDay;
+                                        n++
+                                      )
+                                        DropdownMenuItem(
+                                          value: n,
+                                          child: Text('$n× a day'),
+                                        ),
+                                    ],
+                                    onChanged: (v) => setState(
+                                      () => _repsPerDay = v ?? _repsPerDay,
+                                    ),
+                                  )
+                                else
+                                  DropdownButtonFormField<int>(
+                                    key: const Key('task-interval'),
+                                    initialValue: _intervalMinutes,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Remind me every',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      for (final minutes in intervalChoices)
+                                        DropdownMenuItem(
+                                          value: minutes,
+                                          child: Text(
+                                            minutes < 60
+                                                ? '$minutes minutes'
+                                                : minutes % 60 == 0
+                                                ? '${minutes ~/ 60} hour'
+                                                      '${minutes == 60 ? '' : 's'}'
+                                                : '${minutes ~/ 60}h '
+                                                      '${minutes % 60}m',
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (v) => setState(
+                                      () => _intervalMinutes =
+                                          v ?? _intervalMinutes,
                                     ),
                                   ),
+                                const SizedBox(height: 8),
+                                TextFormField(
+                                  key: const Key('task-target'),
+                                  controller: _target,
+                                  decoration: InputDecoration(
+                                    labelText: 'Ticks needed per day',
+                                    helperText:
+                                        'Leave empty for the majority rule: '
+                                        '${Recurrence.majorityTarget(_recurrence.occurrencesPerDay)}'
+                                        ' of ${_recurrence.occurrencesPerDay} '
+                                        'completes the day. Set '
+                                        '${_recurrence.occurrencesPerDay} to '
+                                        'require them all.',
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (_) => setState(() {}),
+                                  validator: (v) {
+                                    final text = (v ?? '').trim();
+                                    if (text.isEmpty) return null;
+                                    final target = int.tryParse(text);
+                                    if (target == null || target < 1) {
+                                      return 'Enter a number (1 or more)';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 8),
+                                if (_windowProblem != null)
+                                  Text(
+                                    _windowProblem!,
+                                    key: const Key('task-window-error'),
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                                  ),
+                                Text(
+                                  _recurrence.summary,
+                                  key: const Key('task-repeat-summary'),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               ],
-                              onChanged: (v) => setState(
-                                () => _intervalMinutes = v ?? _intervalMinutes,
-                              ),
-                            ),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            key: const Key('task-target'),
-                            controller: _target,
-                            decoration: InputDecoration(
-                              labelText: 'Ticks needed per day',
-                              helperText:
-                                  'Leave empty for the majority rule: '
-                                  '${Recurrence.majorityTarget(_recurrence.occurrencesPerDay)}'
-                                  ' of ${_recurrence.occurrencesPerDay} '
-                                  'completes the day. Set '
-                                  '${_recurrence.occurrencesPerDay} to '
-                                  'require them all.',
-                              border: const OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setState(() {}),
-                            validator: (v) {
-                              final text = (v ?? '').trim();
-                              if (text.isEmpty) return null;
-                              final target = int.tryParse(text);
-                              if (target == null || target < 1) {
-                                return 'Enter a number (1 or more)';
-                              }
-                              return null;
-                            },
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          if (_windowProblem != null)
-                            Text(
-                              _windowProblem!,
-                              key: const Key('task-window-error'),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          Text(
-                            _recurrence.summary,
-                            key: const Key('task-repeat-summary'),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
+                        ),
                       ],
                     ),
                   ),

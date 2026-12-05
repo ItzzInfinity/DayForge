@@ -288,7 +288,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Many times a day'));
+    await tester.tap(find.text('Several times'));
     await tester.pumpAndSettle();
 
     // Say the count instead of the gap: 5 across the 08:00–20:00 window.
@@ -353,7 +353,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Many times a day'));
+    await tester.tap(find.text('Several times'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-reminder')), findsNothing);
 
@@ -662,9 +662,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       await scrollToKey(tester, const Key('theme-mode'));
-      await tester.tap(find.byKey(const Key('theme-mode')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Dark').last);
+      await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
 
       expect(gateway.docs['users/u/settings/app']?['themeMode'], 'dark');
@@ -1048,6 +1046,21 @@ void main() {
       expect(scheduler.lastOptions?.completedToday, isNot(contains('t3')));
     });
 
+    testWidgets('a ticked card lingers, then moves behind Completed today', (
+      tester,
+    ) async {
+      await pumpSignedIn(tester);
+
+      await tester.tap(find.byKey(const ValueKey('tick-t1')));
+      await tester.pump(const Duration(milliseconds: 100));
+      // Still in the list, not yet filed away.
+      expect(find.byKey(const ValueKey('tick-t1')), findsOneWidget);
+      expect(find.byKey(const Key('completed-toggle')), findsNothing);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('completed-toggle')), findsOneWidget);
+    });
+
     testWidgets('a note typed just before ticking is not lost', (tester) async {
       await pumpSignedIn(tester);
 
@@ -1156,39 +1169,47 @@ void main() {
       expect(find.byKey(const ValueKey('heat-2026-07-14')), findsNothing);
     });
 
-    testWidgets('heatmap adapts: no overflow in portrait, wider on desktop', (
-      tester,
-    ) async {
-      await pumpSignedIn(tester);
+    testWidgets(
+      'heatmap adapts: no overflow in portrait, beside the cards on desktop',
+      (tester) async {
+        await pumpSignedIn(tester);
 
-      // One heat cell exists per rendered (non-future) day, so counting
-      // them measures how many week columns the grid chose to show.
-      int cellCount() => tester
-          .widgetList(
-            find.byWidgetPredicate(
-              (w) =>
-                  w.key is ValueKey<String> &&
-                  (w.key as ValueKey<String>).value.startsWith('heat-'),
-            ),
-          )
-          .length;
+        // One heat cell exists per rendered (non-future) day, so counting
+        // them measures how many week columns the grid chose to show.
+        int cellCount() => tester
+            .widgetList(
+              find.byWidgetPredicate(
+                (w) =>
+                    w.key is ValueKey<String> &&
+                    (w.key as ValueKey<String>).value.startsWith('heat-'),
+              ),
+            )
+            .length;
 
-      // Mobile portrait: everything must fit — a RenderFlex overflow here
-      // fails the test with an exception.
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await tester.tap(find.text('Progress'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('activity-heatmap')), findsOneWidget);
-      expect(find.byKey(const ValueKey('heat-2026-07-13')), findsOneWidget);
-      final narrowCells = cellCount();
+        // Mobile portrait: everything must fit — a RenderFlex overflow here
+        // fails the test with an exception.
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.tap(find.text('Progress'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('activity-heatmap')), findsOneWidget);
+        expect(find.byKey(const ValueKey('heat-2026-07-13')), findsOneWidget);
+        final narrowCells = cellCount();
 
-      // Desktop width: the grid fills the card with more week columns.
-      tester.view.physicalSize = const Size(1280, 800);
-      await tester.pumpAndSettle();
-      expect(cellCount(), greaterThan(narrowCells));
-    });
+        expect(narrowCells, greaterThan(0));
+
+        // Desktop width: two columns — the activity grid sits beside the task
+        // cards instead of above them.
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+        final heat = tester.getRect(find.byKey(const Key('activity-heatmap')));
+        final card = tester.getRect(
+          find.byKey(const ValueKey('progress-card-t1')),
+        );
+        expect(card.left, greaterThanOrEqualTo(heat.right));
+      },
+    );
 
     testWidgets('task detail shows the calendar and remark history', (
       tester,
@@ -1697,7 +1718,88 @@ void main() {
       await tester.pumpAndSettle();
 
       final listWidth = tester.getSize(find.byType(ListView).first).width;
-      expect(listWidth, lessThanOrEqualTo(840));
+      // Today and Progress may use two columns, so they get the wider cap.
+      expect(listWidth, lessThanOrEqualTo(1280));
+    });
+  });
+
+  group('Wide and accessible layout', () {
+    Map<String, dynamic> activeTask(String title) => {
+      'title': title,
+      'startDate': '2026-07-13',
+      'durationDays': 7,
+      'status': 'active',
+      'createdAt': DateTime.utc(2026, 7, 1),
+      'updatedAt': DateTime.utc(2026, 7, 1),
+    };
+
+    testWidgets('Today puts task cards in two columns on a big window', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final gateway = FakeFirestoreGateway()
+        ..docs['users/u/tasks/a'] = activeTask('Alpha')
+        ..docs['users/u/tasks/b'] = activeTask('Beta');
+      final repo = FakeAuthRepository(
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      await tester.pumpWidget(appWith(repo, gateway: gateway));
+      await tester.pumpAndSettle();
+
+      final a = tester.getRect(find.byKey(const ValueKey('tick-a')));
+      final b = tester.getRect(find.byKey(const ValueKey('tick-b')));
+      // Same row, different columns — whichever order the list sorts them.
+      expect((a.top - b.top).abs(), lessThan(40));
+      expect((a.left - b.left).abs(), greaterThan(300));
+    });
+
+    testWidgets('Today stays one column on a phone-width window', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final gateway = FakeFirestoreGateway()
+        ..docs['users/u/tasks/a'] = activeTask('Alpha')
+        ..docs['users/u/tasks/b'] = activeTask('Beta');
+      final repo = FakeAuthRepository(
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      await tester.pumpWidget(appWith(repo, gateway: gateway));
+      await tester.pumpAndSettle();
+
+      final a = tester.getRect(find.byKey(const ValueKey('tick-a')));
+      final b = tester.getRect(find.byKey(const ValueKey('tick-b')));
+      expect((a.left - b.left).abs(), lessThan(5));
+    });
+
+    testWidgets('the Completed today toggle announces its expanded state', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final gateway = FakeFirestoreGateway()
+        ..docs['users/u/tasks/a'] = activeTask('Alpha')
+        ..docs['users/u/tasks/a/daily_logs/2026-07-13'] = {
+          'date': '2026-07-13',
+          'completed': true,
+          'count': 1,
+          'updatedAt': DateTime.utc(2026, 7, 13),
+        }
+        ..docs['users/u/tasks/b'] = activeTask('Beta');
+      final repo = FakeAuthRepository(
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      await tester.pumpWidget(appWith(repo, gateway: gateway));
+      await tester.pumpAndSettle();
+
+      final node = tester.getSemantics(
+        find.byKey(const Key('completed-toggle')),
+      );
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.flagsCollection.isExpanded.name, 'isFalse');
+      handle.dispose();
     });
   });
 

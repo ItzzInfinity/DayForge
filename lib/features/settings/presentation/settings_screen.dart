@@ -366,19 +366,24 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.brightness_6_outlined),
               title: const Text('Theme'),
-              trailing: DropdownButton<String>(
+            ),
+            // Full-width segments: every option is one tap, no tiny
+            // trailing dropdown to hit.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SegmentedButton<String>(
                 key: const Key('theme-mode'),
-                value: settings.themeMode,
-                onChanged: (v) {
-                  if (v != null) {
-                    _update(context, ref, (s) => s.copyWith(themeMode: v));
-                  }
-                },
-                items: const [
-                  DropdownMenuItem(value: 'system', child: Text('System')),
-                  DropdownMenuItem(value: 'light', child: Text('Light')),
-                  DropdownMenuItem(value: 'dark', child: Text('Dark')),
+                segments: const [
+                  ButtonSegment(value: 'system', label: Text('System')),
+                  ButtonSegment(value: 'light', label: Text('Light')),
+                  ButtonSegment(value: 'dark', label: Text('Dark')),
                 ],
+                selected: {settings.themeMode},
+                onSelectionChanged: (selection) => _update(
+                  context,
+                  ref,
+                  (s) => s.copyWith(themeMode: selection.first),
+                ),
               ),
             ),
             const Divider(),
