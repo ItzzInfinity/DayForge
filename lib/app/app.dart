@@ -55,6 +55,7 @@ class AuthGate extends ConsumerWidget {
     });
     // Reminder sync + notification actions live in a controller, not here.
     ref.watch(reminderSyncProvider);
+    ref.watch(dateRolloverProvider);
     // Target-days tasks that fell behind get their end date pushed forward
     // before anything renders them. Idempotent, so the task-list refresh it
     // triggers settles immediately.

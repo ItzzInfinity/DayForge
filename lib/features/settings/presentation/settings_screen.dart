@@ -12,6 +12,7 @@ import '../../daily/providers.dart';
 import '../../export/domain/exporters.dart';
 import '../../export/providers.dart';
 import '../../tasks/presentation/archive_screen.dart';
+import '../../../core/widgets/guarded_action.dart';
 import '../../tasks/providers.dart';
 import '../domain/app_settings.dart';
 import '../providers.dart';
@@ -20,14 +21,19 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   Future<void> _update(
+    BuildContext context,
     WidgetRef ref,
     AppSettings Function(AppSettings) change,
   ) async {
     final repo = ref.read(settingsRepositoryProvider);
     if (repo == null) return;
     final current = ref.read(appSettingsProvider).value ?? const AppSettings();
-    await repo.save(change(current));
-    ref.invalidate(appSettingsProvider);
+    final ok = await guarded(
+      context,
+      () => repo.save(change(current)),
+      failure: 'Could not save the setting.',
+    );
+    if (ok && context.mounted) ref.invalidate(appSettingsProvider);
   }
 
   Future<void> _pickDefaultReminderTime(
@@ -44,7 +50,12 @@ class SettingsScreen extends ConsumerWidget {
     final formatted =
         '${picked.hour.toString().padLeft(2, '0')}:'
         '${picked.minute.toString().padLeft(2, '0')}';
-    await _update(ref, (s) => s.copyWith(defaultReminderTime: formatted));
+    if (!context.mounted) return;
+    await _update(
+      context,
+      ref,
+      (s) => s.copyWith(defaultReminderTime: formatted),
+    );
   }
 
   Future<void> _pickDefaultDuration(
@@ -81,7 +92,8 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (days == null || days < 1) return;
-    await _update(ref, (s) => s.copyWith(defaultDurationDays: days));
+    if (!context.mounted) return;
+    await _update(context, ref, (s) => s.copyWith(defaultDurationDays: days));
   }
 
   /// Plays [choice] through a real notification — the only honest preview,
@@ -154,17 +166,23 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (selected == null) return;
+    if (selected == null || !context.mounted) return;
     if (selected.id == ReminderSound.device.id) {
-      await _pickDeviceSound(messenger, ref, settings);
+      await _pickDeviceSound(context, messenger, ref, settings);
       return;
     }
-    await _update(ref, (s) => s.copyWith(reminderSoundId: selected.id));
+    if (!context.mounted) return;
+    await _update(
+      context,
+      ref,
+      (s) => s.copyWith(reminderSoundId: selected.id),
+    );
   }
 
   /// Hands off to the system ringtone picker; a cancel leaves the current
   /// sound alone rather than switching to a half-configured device pick.
   Future<void> _pickDeviceSound(
+    BuildContext context,
     ScaffoldMessengerState messenger,
     WidgetRef ref,
     AppSettings settings,
@@ -174,7 +192,9 @@ class SettingsScreen extends ConsumerWidget {
           .read(deviceSoundPickerProvider)
           .pick(currentUri: settings.deviceSoundUri);
       if (picked == null) return;
+      if (!context.mounted) return;
       await _update(
+        context,
         ref,
         (s) => s.copyWith(
           reminderSoundId: ReminderSound.device.id,
@@ -270,8 +290,11 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Daily reminders'),
               subtitle: const Text('Notify me to tick my tasks'),
               value: settings.notificationsEnabled,
-              onChanged: (v) =>
-                  _update(ref, (s) => s.copyWith(notificationsEnabled: v)),
+              onChanged: (v) => _update(
+                context,
+                ref,
+                (s) => s.copyWith(notificationsEnabled: v),
+              ),
             ),
             ListTile(
               key: const Key('default-reminder-time'),
@@ -303,7 +326,12 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 );
                 if (minutes == null) return;
-                await _update(ref, (s) => s.copyWith(snoozeMinutes: minutes));
+                if (!context.mounted) return;
+                await _update(
+                  context,
+                  ref,
+                  (s) => s.copyWith(snoozeMinutes: minutes),
+                );
               },
             ),
             ListTile(
@@ -324,7 +352,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
               value: settings.alarmVolume,
               onChanged: settings.notificationsEnabled
-                  ? (v) => _update(ref, (s) => s.copyWith(alarmVolume: v))
+                  ? (v) =>
+                        _update(context, ref, (s) => s.copyWith(alarmVolume: v))
                   : null,
             ),
             ListTile(
@@ -341,7 +370,9 @@ class SettingsScreen extends ConsumerWidget {
                 key: const Key('theme-mode'),
                 value: settings.themeMode,
                 onChanged: (v) {
-                  if (v != null) _update(ref, (s) => s.copyWith(themeMode: v));
+                  if (v != null) {
+                    _update(context, ref, (s) => s.copyWith(themeMode: v));
+                  }
                 },
                 items: const [
                   DropdownMenuItem(value: 'system', child: Text('System')),

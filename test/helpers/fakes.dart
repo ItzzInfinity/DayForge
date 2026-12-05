@@ -170,6 +170,27 @@ class FakeFirestoreGateway implements FirestoreGateway {
       Stream.fromFuture(getCollection(path));
 }
 
+/// Gateway whose document writes can be switched to fail — drives the
+/// "could not save" feedback on Settings, Tasks and Archive.
+class WriteFailingGateway extends FakeFirestoreGateway {
+  bool failWrites = false;
+
+  @override
+  Future<void> setDocument(
+    String path,
+    Map<String, dynamic> data, {
+    bool merge = false,
+  }) {
+    if (failWrites) {
+      throw const FirestoreGatewayException(
+        'Backend unavailable',
+        statusCode: 503,
+      );
+    }
+    return super.setDocument(path, data, merge: merge);
+  }
+}
+
 /// Gateway whose collection reads can be switched to fail — drives the
 /// error/retry states. Only list reads fail so sign-in (a doc write) and
 /// settings (a doc read) keep working around the failure.

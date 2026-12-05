@@ -27,6 +27,8 @@ class ReminderSyncController {
     _ref.listen(tasksProvider, (_, _) => request());
     _ref.listen(appSettingsProvider, (_, _) => request());
     _ref.listen(completedTodayProvider, (_, _) => request());
+    // A new day re-arms every reminder (yesterday's ticks no longer count).
+    _ref.listen(currentDateProvider, (_, _) => request());
     final scheduler = _ref.read(reminderSchedulerProvider);
     scheduler.onMarkCompleted = markCompleted;
     _ref.onDispose(() {

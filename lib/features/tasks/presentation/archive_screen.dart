@@ -3,45 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/widgets/guarded_action.dart';
 import '../domain/task.dart';
 import '../providers.dart';
+import 'task_delete.dart';
 
 /// Archived tasks live here (reached from Settings), out of the way of the
 /// main Tasks list. Restore brings a task back as active; delete is final.
 class ArchiveScreen extends ConsumerWidget {
   const ArchiveScreen({super.key});
 
-  Future<void> _restore(WidgetRef ref, Task task) async {
-    await ref
-        .read(taskRepositoryProvider)
-        ?.setStatus(task.id, TaskStatus.active);
-    ref.invalidate(tasksProvider);
-  }
-
-  Future<void> _delete(BuildContext context, WidgetRef ref, Task task) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete "${task.title}"?'),
-        content: const Text(
-          'This also deletes its daily history and cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('confirm-delete'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  Future<void> _restore(BuildContext context, WidgetRef ref, Task task) async {
+    final repo = ref.read(taskRepositoryProvider);
+    if (repo == null) return;
+    final ok = await guarded(
+      context,
+      () => repo.setStatus(task.id, TaskStatus.active),
+      failure: 'Could not restore the task.',
     );
-    if (confirmed != true) return;
-    await ref.read(taskRepositoryProvider)?.delete(task.id);
-    ref.invalidate(tasksProvider);
+    if (ok && context.mounted) ref.invalidate(tasksProvider);
   }
 
   @override
@@ -84,13 +64,14 @@ class ArchiveScreen extends ConsumerWidget {
                         key: ValueKey('restore-${task.id}'),
                         icon: const Icon(Icons.unarchive_outlined),
                         tooltip: 'Restore to active',
-                        onPressed: () => _restore(ref, task),
+                        onPressed: () => _restore(context, ref, task),
                       ),
                       IconButton(
                         key: ValueKey('archive-delete-${task.id}'),
                         icon: const Icon(Icons.delete_outline),
                         tooltip: 'Delete forever',
-                        onPressed: () => _delete(context, ref, task),
+                        onPressed: () =>
+                            confirmAndDeleteTask(context, ref, task),
                       ),
                     ],
                   ),

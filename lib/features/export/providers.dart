@@ -27,11 +27,12 @@ Future<ExportBundle> gatherExportBundle({
     exportedAt: now,
     settings: settings,
     entries: [
-      for (final task in tasks)
-        TaskExport(
-          task: task,
-          logs: await dailyLogRepository.getAllForTask(task.id),
-        ),
+      ...await Future.wait([
+        for (final task in tasks)
+          dailyLogRepository
+              .getAllForTask(task.id)
+              .then((logs) => TaskExport(task: task, logs: logs)),
+      ]),
     ],
   );
 }

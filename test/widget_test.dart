@@ -1403,6 +1403,25 @@ void main() {
       expect(find.text('Meditate'), findsOneWidget);
     });
 
+    testWidgets('a failed archive tells the user and changes nothing', (
+      tester,
+    ) async {
+      final failing = WriteFailingGateway();
+      failing.docs.addAll(gateway.docs);
+      gateway = failing;
+      await pumpTasksTab(tester);
+
+      failing.failWrites = true;
+      await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Could not update the task.'), findsOneWidget);
+      expect(failing.docs['users/u/tasks/t1']!['status'], 'active');
+      expect(find.text('Meditate'), findsOneWidget);
+    });
+
     testWidgets('Change reminder time sets and clears a per-task override', (
       tester,
     ) async {

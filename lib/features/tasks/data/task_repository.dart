@@ -65,9 +65,12 @@ class TaskRepository {
   /// subcollection deletes; at most durationDays small docs).
   Future<void> delete(String id) async {
     final logs = await _gateway.getCollection('${_doc(id)}/daily_logs');
-    for (final log in logs) {
-      await _gateway.deleteDocument('${_doc(id)}/daily_logs/${log.id}');
-    }
+    await Future.wait([
+      for (final log in logs)
+        _gateway.deleteDocument('${_doc(id)}/daily_logs/${log.id}'),
+    ]);
+    // The parent goes last: if a log delete failed above, the task is still
+    // there to retry from instead of leaving orphaned logs behind.
     await _gateway.deleteDocument(_doc(id));
   }
 

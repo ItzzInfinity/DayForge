@@ -45,11 +45,17 @@ final taskLogsProvider = FutureProvider.family<List<DailyLog>, String>((
 /// reminder scheduler drop a reminder the user has already satisfied.
 final completedTodayProvider = FutureProvider<Set<String>>((ref) async {
   final tasks = ref.watch(tasksProvider).value ?? const <Task>[];
-  final done = <String>{};
-  for (final task in tasks) {
-    if (task.status != TaskStatus.active) continue;
-    final log = await ref.watch(todayLogProvider(task.id).future);
-    if (log?.completed ?? false) done.add(task.id);
-  }
-  return done;
+  final active = [
+    for (final task in tasks)
+      if (task.status == TaskStatus.active) task,
+  ];
+  // One read per task, all in flight together: a long task list should cost
+  // one round-trip of latency, not N.
+  final logs = await Future.wait([
+    for (final task in active) ref.watch(todayLogProvider(task.id).future),
+  ]);
+  return {
+    for (var i = 0; i < active.length; i++)
+      if (logs[i]?.completed ?? false) active[i].id,
+  };
 });

@@ -92,6 +92,25 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    /**
+     * Android may destroy and recreate this Activity (rotation, process
+     * pressure) while the system picker is open. The recreated instance has
+     * no `pendingResult`, so the Dart future would wait forever and every
+     * later pick would answer "busy". Settle it as a cancel instead; the
+     * user can simply open the picker again.
+     */
+    override fun onDestroy() {
+        pendingResult?.let {
+            pendingResult = null
+            try {
+                it.success(null)
+            } catch (e: Exception) {
+                // The engine is already gone; nothing is waiting any more.
+            }
+        }
+        super.onDestroy()
+    }
+
     private companion object {
         const val CHANNEL = "dayforge/sound_picker"
         const val REQUEST_PICK_SOUND = 5417

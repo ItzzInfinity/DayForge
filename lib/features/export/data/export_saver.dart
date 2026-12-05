@@ -37,10 +37,18 @@ class ShareExportSaver implements ExportSaver {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$fileName');
     await file.writeAsString(content);
-    final result = await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], subject: fileName),
-    );
-    if (result.status == ShareResultStatus.dismissed) return null;
-    return 'shared';
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: fileName),
+      );
+      if (result.status == ShareResultStatus.dismissed) return null;
+      return 'shared';
+    } finally {
+      // The share sheet has its own copy by now; keep the cache clean of
+      // exports (they hold the user's whole task history).
+      try {
+        await file.delete();
+      } catch (_) {}
+    }
   }
 }

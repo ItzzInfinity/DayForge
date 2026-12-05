@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/widgets/guarded_action.dart';
 import '../../../services/notifications/reminder_scheduler.dart'
     as notifications;
 import '../../progress/presentation/task_detail_screen.dart';
@@ -12,6 +13,7 @@ import '../domain/rollover.dart';
 import '../domain/task.dart';
 import '../providers.dart';
 import 'add_task_fab.dart';
+import 'task_delete.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
@@ -168,7 +170,14 @@ class _TaskTile extends ConsumerWidget {
     TaskStatus status,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    await ref.read(taskRepositoryProvider)?.setStatus(task.id, status);
+    final repo = ref.read(taskRepositoryProvider);
+    if (repo == null) return;
+    final ok = await guarded(
+      context,
+      () => repo.setStatus(task.id, status),
+      failure: 'Could not update the task.',
+    );
+    if (!ok || !context.mounted) return;
     ref.invalidate(tasksProvider);
     if (status == TaskStatus.archived) {
       messenger.showSnackBar(
@@ -235,15 +244,19 @@ class _TaskTile extends ConsumerWidget {
     }
 
     final repo = ref.read(taskRepositoryProvider);
-    if (repo == null) return;
-    final saved = await repo.save(task.copyWith(reminderTime: newTime));
+    if (repo == null || !context.mounted) return;
+    Task? saved;
+    final ok = await guarded(context, () async {
+      saved = await repo.save(task.copyWith(reminderTime: newTime));
+    }, failure: 'Could not change the reminder.');
+    if (!ok || saved == null || !context.mounted) return;
     ref.invalidate(tasksProvider);
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          saved.reminderTime == null
+          saved!.reminderTime == null
               ? 'Reminder follows the default time ($defaultTime).'
-              : 'Reminder set to ${saved.reminderTime}.',
+              : 'Reminder set to ${saved!.reminderTime}.',
         ),
       ),
     );
@@ -272,13 +285,17 @@ class _TaskTile extends ConsumerWidget {
     if (newDuration == task.durationDays) return;
 
     final repo = ref.read(taskRepositoryProvider);
-    if (repo == null) return;
-    final saved = await repo.save(task.copyWith(durationDays: newDuration));
+    if (repo == null || !context.mounted) return;
+    Task? saved;
+    final ok = await guarded(context, () async {
+      saved = await repo.save(task.copyWith(durationDays: newDuration));
+    }, failure: 'Could not move the deadline.');
+    if (!ok || saved == null || !context.mounted) return;
     ref.invalidate(tasksProvider);
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Deadline moved to ${saved.endDate} (${saved.durationDays} days).',
+          'Deadline moved to ${saved!.endDate} (${saved!.durationDays} days).',
         ),
       ),
     );
@@ -319,16 +336,21 @@ class _TaskTile extends ConsumerWidget {
     );
     if (picked == null || picked == task.completionMode) return;
     final repo = ref.read(taskRepositoryProvider);
-    if (repo == null) return;
-    await repo.save(
-      task.copyWith(
-        completionMode: picked,
-        // Fixed window has no goal to keep; target days pins today's duration
-        // as the goal so later extensions cannot move it.
-        targetDays: () =>
-            picked == CompletionMode.targetDays ? task.targetDays : null,
+    if (repo == null || !context.mounted) return;
+    final ok = await guarded(
+      context,
+      () => repo.save(
+        task.copyWith(
+          completionMode: picked,
+          // Fixed window has no goal to keep; target days pins today's
+          // duration as the goal so later extensions cannot move it.
+          targetDays: () =>
+              picked == CompletionMode.targetDays ? task.targetDays : null,
+        ),
       ),
+      failure: 'Could not change the completion rule.',
     );
+    if (!ok || !context.mounted) return;
     ref.invalidate(tasksProvider);
     messenger.showSnackBar(
       SnackBar(
@@ -339,32 +361,6 @@ class _TaskTile extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete "${task.title}"?'),
-        content: const Text(
-          'This also deletes its daily history and cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('confirm-delete'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await ref.read(taskRepositoryProvider)?.delete(task.id);
-    ref.invalidate(tasksProvider);
   }
 
   @override
@@ -398,7 +394,7 @@ class _TaskTile extends ConsumerWidget {
               'deadline' => _changeDeadline(context, ref),
               'rule' => _changeCompletionRule(context, ref),
               'archive' => _setStatus(context, ref, TaskStatus.archived),
-              'delete' => _delete(context, ref),
+              'delete' => confirmAndDeleteTask(context, ref, task),
               _ => Future<void>.value(),
             },
             itemBuilder: (context) => [
