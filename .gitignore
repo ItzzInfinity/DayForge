@@ -61,3 +61,6 @@ android/app/google-services.json
 # tool/screenshots/capture.sh and build_font.py regenerate both.
 docs/screenshots/film/
 tool/screenshots/DayForgeSans-*.ttf
+
+# Local project audit report
+docs/audit-report.md
