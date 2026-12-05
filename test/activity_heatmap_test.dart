@@ -4,10 +4,10 @@ import 'package:advanced_todo/features/daily/domain/daily_log.dart';
 import 'package:advanced_todo/features/progress/domain/activity_heatmap.dart';
 
 DailyLog log(String date, {bool completed = true}) => DailyLog(
-      date: date,
-      completed: completed,
-      updatedAt: DateTime.utc(2026, 7, 13),
-    );
+  date: date,
+  completed: completed,
+  updatedAt: DateTime.utc(2026, 7, 13),
+);
 
 void main() {
   group('dailyTickCounts', () {

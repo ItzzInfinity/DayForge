@@ -8,13 +8,17 @@ class BuildInfo {
   const BuildInfo._();
 
   /// Marketing version, e.g. `1.0.0`.
-  static const version =
-      String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
+  static const version = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.0.0',
+  );
 
   /// Commit count + short sha (+ `.dirty<timestamp>` when built from an
   /// edited tree), e.g. `13.70eab8c` — set by `make apk` / `make deb`.
-  static const buildId =
-      String.fromEnvironment('BUILD_ID', defaultValue: 'dev');
+  static const buildId = String.fromEnvironment(
+    'BUILD_ID',
+    defaultValue: 'dev',
+  );
 
   static bool get isDevBuild => buildId == 'dev';
 

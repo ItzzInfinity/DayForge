@@ -44,8 +44,10 @@ Future<List<Task>> applyRollovers({
       ),
     );
     rolled.add(updated);
-    debugPrint('rollover: "${task.title}" now runs to ${updated.endDate} '
-        '($completedDays/${task.targetDays} days done)');
+    debugPrint(
+      'rollover: "${task.title}" now runs to ${updated.endDate} '
+      '($completedDays/${task.targetDays} days done)',
+    );
   }
   return rolled;
 }

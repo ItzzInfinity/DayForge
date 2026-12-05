@@ -42,7 +42,7 @@ void main() {
       await repo.setCompleted('t1', '2026-07-13', completed: true);
 
       expect(
-        gateway.docs.keys.single,
+        gateway.docs.keys.where((k) => k.contains('/daily_logs/')).single,
         'users/u1/tasks/t1/daily_logs/2026-07-13',
       );
       final log = await repo.get('t1', '2026-07-13');

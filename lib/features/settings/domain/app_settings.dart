@@ -46,33 +46,33 @@ class AppSettings {
 
   /// The sound settings the scheduler needs, in one object.
   ReminderSoundChoice get soundChoice => ReminderSoundChoice(
-        sound: ReminderSound.byId(reminderSoundId),
-        deviceUri: deviceSoundUri,
-        deviceLabel: deviceSoundLabel,
-        alarmVolume: alarmVolume,
-      );
+    sound: ReminderSound.byId(reminderSoundId),
+    deviceUri: deviceSoundUri,
+    deviceLabel: deviceSoundLabel,
+    alarmVolume: alarmVolume,
+  );
 
   Map<String, dynamic> toMap() => {
-        'defaultDurationDays': defaultDurationDays,
-        'defaultReminderTime': defaultReminderTime,
-        'notificationsEnabled': notificationsEnabled,
-        'snoozeMinutes': snoozeMinutes,
-        'reminderSoundId': reminderSoundId,
-        'deviceSoundUri': deviceSoundUri,
-        'deviceSoundLabel': deviceSoundLabel,
-        'alarmVolume': alarmVolume,
-        'themeMode': themeMode,
-      };
+    'defaultDurationDays': defaultDurationDays,
+    'defaultReminderTime': defaultReminderTime,
+    'notificationsEnabled': notificationsEnabled,
+    'snoozeMinutes': snoozeMinutes,
+    'reminderSoundId': reminderSoundId,
+    'deviceSoundUri': deviceSoundUri,
+    'deviceSoundLabel': deviceSoundLabel,
+    'alarmVolume': alarmVolume,
+    'themeMode': themeMode,
+  };
 
   factory AppSettings.fromMap(Map<String, dynamic> map) {
     const defaults = AppSettings();
     return AppSettings(
       defaultDurationDays:
           map['defaultDurationDays'] as int? ?? defaults.defaultDurationDays,
-      defaultReminderTime: map['defaultReminderTime'] as String? ??
-          defaults.defaultReminderTime,
-      notificationsEnabled: map['notificationsEnabled'] as bool? ??
-          defaults.notificationsEnabled,
+      defaultReminderTime:
+          map['defaultReminderTime'] as String? ?? defaults.defaultReminderTime,
+      notificationsEnabled:
+          map['notificationsEnabled'] as bool? ?? defaults.notificationsEnabled,
       snoozeMinutes: map['snoozeMinutes'] as int? ?? defaults.snoozeMinutes,
       reminderSoundId:
           map['reminderSoundId'] as String? ?? defaults.reminderSoundId,
@@ -100,8 +100,9 @@ class AppSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
       reminderSoundId: reminderSoundId ?? this.reminderSoundId,
-      deviceSoundUri:
-          deviceSoundUri != null ? deviceSoundUri() : this.deviceSoundUri,
+      deviceSoundUri: deviceSoundUri != null
+          ? deviceSoundUri()
+          : this.deviceSoundUri,
       deviceSoundLabel: deviceSoundLabel != null
           ? deviceSoundLabel()
           : this.deviceSoundLabel,

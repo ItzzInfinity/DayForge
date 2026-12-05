@@ -41,7 +41,8 @@ class SettingsScreen extends ConsumerWidget {
       initialTime: TimeOfDay(hour: parts.hour, minute: parts.minute),
     );
     if (picked == null) return;
-    final formatted = '${picked.hour.toString().padLeft(2, '0')}:'
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:'
         '${picked.minute.toString().padLeft(2, '0')}';
     await _update(ref, (s) => s.copyWith(defaultReminderTime: formatted));
   }
@@ -51,8 +52,9 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     AppSettings settings,
   ) async {
-    final controller =
-        TextEditingController(text: settings.defaultDurationDays.toString());
+    final controller = TextEditingController(
+      text: settings.defaultDurationDays.toString(),
+    );
     final days = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
@@ -91,7 +93,9 @@ class SettingsScreen extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(reminderSchedulerProvider).showNow(
+      await ref
+          .read(reminderSchedulerProvider)
+          .showNow(
             title: 'DayForge',
             body: 'Sound preview — ${choice.label}',
             sound: choice,
@@ -118,8 +122,9 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               key: Key('sound-${sound.id}'),
               title: Text(sound.label),
-              subtitle:
-                  sound.description == null ? null : Text(sound.description!),
+              subtitle: sound.description == null
+                  ? null
+                  : Text(sound.description!),
               selected: sound.id == settings.reminderSoundId,
               trailing: sound.resource == null
                   ? null
@@ -140,8 +145,9 @@ class SettingsScreen extends ConsumerWidget {
               key: const Key('sound-device'),
               leading: const Icon(Icons.library_music_outlined),
               title: Text(ReminderSound.device.label),
-              subtitle: Text(settings.deviceSoundLabel ??
-                  ReminderSound.device.description!),
+              subtitle: Text(
+                settings.deviceSoundLabel ?? ReminderSound.device.description!,
+              ),
               selected: settings.reminderSoundId == ReminderSound.device.id,
               onTap: () => Navigator.of(context).pop(ReminderSound.device),
             ),
@@ -219,17 +225,23 @@ class SettingsScreen extends ConsumerWidget {
         settings: ref.read(appSettingsProvider).value ?? const AppSettings(),
         now: ref.read(currentDateProvider),
       );
-      final destination = await ref.read(exportSaverProvider).save(
+      final destination = await ref
+          .read(exportSaverProvider)
+          .save(
             fileName: exportFileName(bundle, format),
             content: serializeExport(bundle, format),
           );
-      messenger.showSnackBar(SnackBar(
-        content: Text(destination == null
-            ? 'Export cancelled.'
-            : destination == 'shared'
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            destination == null
+                ? 'Export cancelled.'
+                : destination == 'shared'
                 ? 'Export shared.'
-                : 'Exported to $destination'),
-      ));
+                : 'Exported to $destination',
+          ),
+        ),
+      );
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
@@ -244,175 +256,188 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ContentWidth(
-          child: ListView(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.account_circle),
-            title: Text(user?.email ?? 'Not signed in'),
-            subtitle: const Text('Signed-in account'),
-          ),
-          const Divider(),
-          SwitchListTile(
-            key: const Key('notifications-enabled'),
-            secondary: const Icon(Icons.notifications_outlined),
-            title: const Text('Daily reminders'),
-            subtitle: const Text('Notify me to tick my tasks'),
-            value: settings.notificationsEnabled,
-            onChanged: (v) =>
-                _update(ref, (s) => s.copyWith(notificationsEnabled: v)),
-          ),
-          ListTile(
-            key: const Key('default-reminder-time'),
-            enabled: settings.notificationsEnabled,
-            leading: const Icon(Icons.alarm),
-            title: const Text('Default reminder time'),
-            subtitle: Text(settings.defaultReminderTime),
-            onTap: () => _pickDefaultReminderTime(context, ref, settings),
-          ),
-          ListTile(
-            key: const Key('snooze-duration'),
-            enabled: settings.notificationsEnabled,
-            leading: const Icon(Icons.snooze),
-            title: const Text('Snooze duration'),
-            subtitle: Text('${settings.snoozeMinutes} minutes'),
-            onTap: () async {
-              final minutes = await showDialog<int>(
-                context: context,
-                builder: (context) => SimpleDialog(
-                  title: const Text('Snooze reminders for…'),
-                  children: [
-                    for (final m in const [5, 10, 15, 30, 60])
-                      SimpleDialogOption(
-                        key: Key('snooze-$m'),
-                        onPressed: () => Navigator.of(context).pop(m),
-                        child: Text('$m minutes'),
-                      ),
-                  ],
-                ),
-              );
-              if (minutes == null) return;
-              await _update(ref, (s) => s.copyWith(snoozeMinutes: minutes));
-            },
-          ),
-          ListTile(
-            key: const Key('reminder-sound'),
-            enabled: settings.notificationsEnabled,
-            leading: const Icon(Icons.music_note_outlined),
-            title: const Text('Reminder sound'),
-            subtitle: Text(settings.soundChoice.label),
-            onTap: () => _pickReminderSound(context, ref, settings),
-          ),
-          SwitchListTile(
-            key: const Key('alarm-volume'),
-            secondary: const Icon(Icons.volume_up_outlined),
-            title: const Text('Alarm volume'),
-            subtitle: const Text(
-                'Play reminders on the alarm channel so they are heard '
-                'even with the ringer down'),
-            value: settings.alarmVolume,
-            onChanged: settings.notificationsEnabled
-                ? (v) => _update(ref, (s) => s.copyWith(alarmVolume: v))
-                : null,
-          ),
-          ListTile(
-            key: const Key('default-duration'),
-            leading: const Icon(Icons.event_repeat),
-            title: const Text('Default task duration'),
-            subtitle: Text('${settings.defaultDurationDays} days'),
-            onTap: () => _pickDefaultDuration(context, ref, settings),
-          ),
-          ListTile(
-            leading: const Icon(Icons.brightness_6_outlined),
-            title: const Text('Theme'),
-            trailing: DropdownButton<String>(
-              key: const Key('theme-mode'),
-              value: settings.themeMode,
-              onChanged: (v) {
-                if (v != null) _update(ref, (s) => s.copyWith(themeMode: v));
+        child: ListView(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.account_circle),
+              title: Text(user?.email ?? 'Not signed in'),
+              subtitle: const Text('Signed-in account'),
+            ),
+            const Divider(),
+            SwitchListTile(
+              key: const Key('notifications-enabled'),
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Daily reminders'),
+              subtitle: const Text('Notify me to tick my tasks'),
+              value: settings.notificationsEnabled,
+              onChanged: (v) =>
+                  _update(ref, (s) => s.copyWith(notificationsEnabled: v)),
+            ),
+            ListTile(
+              key: const Key('default-reminder-time'),
+              enabled: settings.notificationsEnabled,
+              leading: const Icon(Icons.alarm),
+              title: const Text('Default reminder time'),
+              subtitle: Text(settings.defaultReminderTime),
+              onTap: () => _pickDefaultReminderTime(context, ref, settings),
+            ),
+            ListTile(
+              key: const Key('snooze-duration'),
+              enabled: settings.notificationsEnabled,
+              leading: const Icon(Icons.snooze),
+              title: const Text('Snooze duration'),
+              subtitle: Text('${settings.snoozeMinutes} minutes'),
+              onTap: () async {
+                final minutes = await showDialog<int>(
+                  context: context,
+                  builder: (context) => SimpleDialog(
+                    title: const Text('Snooze reminders for…'),
+                    children: [
+                      for (final m in const [5, 10, 15, 30, 60])
+                        SimpleDialogOption(
+                          key: Key('snooze-$m'),
+                          onPressed: () => Navigator.of(context).pop(m),
+                          child: Text('$m minutes'),
+                        ),
+                    ],
+                  ),
+                );
+                if (minutes == null) return;
+                await _update(ref, (s) => s.copyWith(snoozeMinutes: minutes));
               },
-              items: const [
-                DropdownMenuItem(value: 'system', child: Text('System')),
-                DropdownMenuItem(value: 'light', child: Text('Light')),
-                DropdownMenuItem(value: 'dark', child: Text('Dark')),
+            ),
+            ListTile(
+              key: const Key('reminder-sound'),
+              enabled: settings.notificationsEnabled,
+              leading: const Icon(Icons.music_note_outlined),
+              title: const Text('Reminder sound'),
+              subtitle: Text(settings.soundChoice.label),
+              onTap: () => _pickReminderSound(context, ref, settings),
+            ),
+            SwitchListTile(
+              key: const Key('alarm-volume'),
+              secondary: const Icon(Icons.volume_up_outlined),
+              title: const Text('Alarm volume'),
+              subtitle: const Text(
+                'Play reminders on the alarm channel so they are heard '
+                'even with the ringer down',
+              ),
+              value: settings.alarmVolume,
+              onChanged: settings.notificationsEnabled
+                  ? (v) => _update(ref, (s) => s.copyWith(alarmVolume: v))
+                  : null,
+            ),
+            ListTile(
+              key: const Key('default-duration'),
+              leading: const Icon(Icons.event_repeat),
+              title: const Text('Default task duration'),
+              subtitle: Text('${settings.defaultDurationDays} days'),
+              onTap: () => _pickDefaultDuration(context, ref, settings),
+            ),
+            ListTile(
+              leading: const Icon(Icons.brightness_6_outlined),
+              title: const Text('Theme'),
+              trailing: DropdownButton<String>(
+                key: const Key('theme-mode'),
+                value: settings.themeMode,
+                onChanged: (v) {
+                  if (v != null) _update(ref, (s) => s.copyWith(themeMode: v));
+                },
+                items: const [
+                  DropdownMenuItem(value: 'system', child: Text('System')),
+                  DropdownMenuItem(value: 'light', child: Text('Light')),
+                  DropdownMenuItem(value: 'dark', child: Text('Dark')),
+                ],
+              ),
+            ),
+            const Divider(),
+            ListTile(
+              key: const Key('test-notification'),
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Send test notification'),
+              subtitle: const Text(
+                'Fires one immediately so you can confirm they work here',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  await ref
+                      .read(reminderSchedulerProvider)
+                      .showNow(
+                        title: 'DayForge',
+                        body:
+                            'Test notification — reminders can reach you '
+                            'on this device.',
+                        sound: settings.soundChoice,
+                      );
+                } catch (e) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('Could not send: $e')),
+                  );
+                }
+              },
+            ),
+            ListTile(
+              key: const Key('export-data'),
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('Export data'),
+              subtitle: const Text(
+                'All tasks, daily history and settings — '
+                'JSON, CSV or Markdown',
+              ),
+              onTap: () => _exportData(context, ref),
+            ),
+            ListTile(
+              key: const Key('archived-tasks'),
+              leading: const Icon(Icons.archive_outlined),
+              title: const Text('Archived tasks'),
+              subtitle: const Text('Restore or delete tasks you archived'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ArchiveScreen()),
+              ),
+            ),
+            const Divider(),
+            ExpansionTile(
+              key: const Key('advanced-section'),
+              leading: const Icon(Icons.tune),
+              title: const Text('Advanced'),
+              children: [
+                ListTile(
+                  key: const Key('backfill-history'),
+                  leading: const Icon(Icons.history),
+                  title: const Text('Backfill task history'),
+                  subtitle: const Text(
+                    'Already working on a habit? '
+                    'Mark past days as done',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const BackfillScreen(),
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-          const Divider(),
-          ListTile(
-            key: const Key('test-notification'),
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Send test notification'),
-            subtitle: const Text(
-                'Fires one immediately so you can confirm they work here'),
-            onTap: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                await ref.read(reminderSchedulerProvider).showNow(
-                      title: 'DayForge',
-                      body: 'Test notification — reminders can reach you '
-                          'on this device.',
-                      sound: settings.soundChoice,
-                    );
-              } catch (e) {
-                messenger.showSnackBar(
-                  SnackBar(content: Text('Could not send: $e')),
-                );
-              }
-            },
-          ),
-          ListTile(
-            key: const Key('export-data'),
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('Export data'),
-            subtitle: const Text('All tasks, daily history and settings — '
-                'JSON, CSV or Markdown'),
-            onTap: () => _exportData(context, ref),
-          ),
-          ListTile(
-            key: const Key('archived-tasks'),
-            leading: const Icon(Icons.archive_outlined),
-            title: const Text('Archived tasks'),
-            subtitle: const Text('Restore or delete tasks you archived'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ArchiveScreen()),
-            ),
-          ),
-          const Divider(),
-          ExpansionTile(
-            key: const Key('advanced-section'),
-            leading: const Icon(Icons.tune),
-            title: const Text('Advanced'),
-            children: [
-              ListTile(
-                key: const Key('backfill-history'),
-                leading: const Icon(Icons.history),
-                title: const Text('Backfill task history'),
-                subtitle: const Text('Already working on a habit? '
-                    'Mark past days as done'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => const BackfillScreen()),
-                ),
+            const Divider(),
+            ListTile(
+              key: const Key('about-build'),
+              leading: const Icon(Icons.info_outline),
+              title: Text(BuildInfo.label),
+              subtitle: Text(
+                BuildInfo.isDirty
+                    ? 'Built from uncommitted changes'
+                    : 'Quote this when reporting anything',
               ),
-            ],
-          ),
-          const Divider(),
-          ListTile(
-            key: const Key('about-build'),
-            leading: const Icon(Icons.info_outline),
-            title: Text(BuildInfo.label),
-            subtitle: Text(BuildInfo.isDirty
-                ? 'Built from uncommitted changes'
-                : 'Quote this when reporting anything'),
-          ),
-          ListTile(
-            key: const Key('sign-out'),
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            onTap: () => ref.read(authRepositoryProvider).signOut(),
-          ),
-        ],
-      )),
+            ),
+            ListTile(
+              key: const Key('sign-out'),
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              onTap: () => ref.read(authRepositoryProvider).signOut(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

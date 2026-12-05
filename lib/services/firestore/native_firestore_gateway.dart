@@ -22,9 +22,7 @@ class NativeFirestoreGateway implements FirestoreGateway {
     Map<String, dynamic> data, {
     bool merge = false,
   }) {
-    return _guard(
-      () => _db.doc(path).set(data, SetOptions(merge: merge)),
-    );
+    return _guard(() => _db.doc(path).set(data, SetOptions(merge: merge)));
   }
 
   @override
@@ -35,7 +33,7 @@ class NativeFirestoreGateway implements FirestoreGateway {
   Future<List<DocRecord>> getCollection(String path) async {
     final snap = await _guard(() => _db.collection(path).get());
     return [
-      for (final doc in snap.docs) (id: doc.id, data: _fromSdk(doc.data()))
+      for (final doc in snap.docs) (id: doc.id, data: _fromSdk(doc.data())),
     ];
   }
 
@@ -49,10 +47,13 @@ class NativeFirestoreGateway implements FirestoreGateway {
 
   @override
   Stream<List<DocRecord>> watchCollection(String path) {
-    return _db.collection(path).snapshots().map(
+    return _db
+        .collection(path)
+        .snapshots()
+        .map(
           (snap) => [
             for (final doc in snap.docs)
-              (id: doc.id, data: _fromSdk(doc.data()))
+              (id: doc.id, data: _fromSdk(doc.data())),
           ],
         );
   }
@@ -63,11 +64,13 @@ class NativeFirestoreGateway implements FirestoreGateway {
       data.map((k, v) => MapEntry(k, _convert(v)));
 
   static Object? _convert(Object? value) => switch (value) {
-        Timestamp t => t.toDate(),
-        List l => l.map(_convert).toList(),
-        Map m => m.map((k, v) => MapEntry(k as String, _convert(v))),
-        _ => value,
-      };
+    Timestamp t => t.toDate(),
+    List<dynamic> l => l.map(_convert).toList(),
+    Map<dynamic, dynamic> m => m.map(
+      (k, v) => MapEntry(k as String, _convert(v)),
+    ),
+    _ => value,
+  };
 
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {

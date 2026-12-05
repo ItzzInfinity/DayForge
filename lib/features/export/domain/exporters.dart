@@ -58,9 +58,7 @@ String exportToJson(ExportBundle bundle) {
           'id': entry.task.id,
           ..._isoDates(entry.task.toMap()),
           'endDate': entry.task.endDate,
-          'dailyLogs': [
-            for (final log in entry.logs) _isoDates(log.toMap()),
-          ],
+          'dailyLogs': [for (final log in entry.logs) _isoDates(log.toMap())],
         },
     ],
   });
@@ -134,8 +132,10 @@ String exportToMarkdown(ExportBundle bundle) {
     }
     buffer
       ..writeln('- Status: ${task.status.name}')
-      ..writeln('- Runs: ${task.startDate} → ${task.endDate} '
-          '(${task.durationDays} days)');
+      ..writeln(
+        '- Runs: ${task.startDate} → ${task.endDate} '
+        '(${task.durationDays} days)',
+      );
     if (task.categoryLabel != null) {
       buffer.writeln('- Categories: ${task.categoryLabel}');
     }
@@ -150,8 +150,10 @@ String exportToMarkdown(ExportBundle bundle) {
         ..writeln('| Date | Done | Remark |')
         ..writeln('| --- | --- | --- |');
       for (final log in entry.logs) {
-        buffer.writeln('| ${log.date} | ${log.completed ? '✓' : '○'} '
-            '| ${_mdCell(log.remark)} |');
+        buffer.writeln(
+          '| ${log.date} | ${log.completed ? '✓' : '○'} '
+          '| ${_mdCell(log.remark)} |',
+        );
       }
     }
     buffer.writeln();
@@ -163,18 +165,19 @@ String exportToMarkdown(ExportBundle bundle) {
 /// name is stable within a day and sortable across days.
 String exportFileName(ExportBundle bundle, ExportFormat format) {
   final d = bundle.exportedAt;
-  final date = '${d.year.toString().padLeft(4, '0')}-'
+  final date =
+      '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
   return 'dayforge_export_$date.${format.extension}';
 }
 
 Map<String, dynamic> _isoDates(Map<String, dynamic> map) => {
-      for (final e in map.entries)
-        e.key: e.value is DateTime
-            ? (e.value as DateTime).toIso8601String()
-            : e.value,
-    };
+  for (final e in map.entries)
+    e.key: e.value is DateTime
+        ? (e.value as DateTime).toIso8601String()
+        : e.value,
+};
 
 String _csvCell(String value) {
   if (value.contains(',') ||

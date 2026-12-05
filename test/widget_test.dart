@@ -1,3 +1,4 @@
+import 'package:advanced_todo/app/reminder_sync.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -42,6 +43,7 @@ Widget appWith(
       deviceSoundPickerProvider.overrideWithValue(
         soundPicker ?? FakeDeviceSoundPicker(isSupported: false),
       ),
+      reminderSyncDebounceProvider.overrideWithValue(Duration.zero),
       currentDateProvider.overrideWithValue(DateTime(2026, 7, 13)),
     ],
     child: const AdvancedTodoApp(),
@@ -68,25 +70,23 @@ void main() {
     expect(find.text('Sign in'), findsOneWidget);
   });
 
-  testWidgets('the password field can be revealed and hidden again',
-      (tester) async {
+  testWidgets('the password field can be revealed and hidden again', (
+    tester,
+  ) async {
     await tester.pumpWidget(appWith(FakeAuthRepository()));
     await tester.pumpAndSettle();
 
     EditableText passwordField() => tester.widget<EditableText>(
-          find.descendant(
-            of: find.byKey(const Key('password')),
-            matching: find.byType(EditableText),
-          ),
-        );
+      find.descendant(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(EditableText),
+      ),
+    );
     final toggle = find.byKey(const Key('toggle-password-visibility'));
 
     // Hidden by default, offering the "show" affordance.
     expect(passwordField().obscureText, isTrue);
-    expect(
-      tester.widget<IconButton>(toggle).tooltip,
-      'Show password',
-    );
+    expect(tester.widget<IconButton>(toggle).tooltip, 'Show password');
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -98,8 +98,9 @@ void main() {
     expect(passwordField().obscureText, isTrue);
   });
 
-  testWidgets('forgot password sends a reset link for the typed address',
-      (tester) async {
+  testWidgets('forgot password sends a reset link for the typed address', (
+    tester,
+  ) async {
     final repo = FakeAuthRepository();
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
@@ -141,7 +142,9 @@ void main() {
 
   testWidgets('a failed reset surfaces the error', (tester) async {
     final repo = FakeAuthRepository()
-      ..resetError = const AuthException('Network error. Check your connection.');
+      ..resetError = const AuthException(
+        'Network error. Check your connection.',
+      );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -155,25 +158,28 @@ void main() {
   });
 
   testWidgets(
-      'signing in navigates to Today and creates the profile document',
-      (tester) async {
-    final gateway = FakeFirestoreGateway();
-    await tester.pumpWidget(appWith(FakeAuthRepository(), gateway: gateway));
-    await tester.pumpAndSettle();
+    'signing in navigates to Today and creates the profile document',
+    (tester) async {
+      final gateway = FakeFirestoreGateway();
+      await tester.pumpWidget(appWith(FakeAuthRepository(), gateway: gateway));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('email')), 'a@b.com');
-    await tester.enterText(find.byKey(const Key('password')), 'secret1');
-    await tester.tap(find.byKey(const Key('submit')));
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('email')), 'a@b.com');
+      await tester.enterText(find.byKey(const Key('password')), 'secret1');
+      await tester.tap(find.byKey(const Key('submit')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Today · 2026-07-13'), findsOneWidget);
-    expect(gateway.docs['users/test-uid']?['email'], 'a@b.com');
-  });
+      expect(find.text('Today · 2026-07-13'), findsOneWidget);
+      expect(gateway.docs['users/test-uid']?['email'], 'a@b.com');
+    },
+  );
 
-  testWidgets('already signed in: goes straight to Today; sign-out returns',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('already signed in: goes straight to Today; sign-out returns', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -196,10 +202,12 @@ void main() {
     expect(find.byKey(const Key('email')), findsOneWidget);
   });
 
-  testWidgets('all navigation destinations reach their screens',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('all navigation destinations reach their screens', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -216,10 +224,12 @@ void main() {
     expect(find.text('Today · 2026-07-13'), findsOneWidget);
   });
 
-  testWidgets('add-task flow: form creates a task that shows in the list',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('add-task flow: form creates a task that shows in the list', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     await tester.pumpWidget(appWith(repo, gateway: gateway));
     await tester.pumpAndSettle();
@@ -234,28 +244,35 @@ void main() {
     await tester.enterText(find.byKey(const Key('task-title')), 'Meditate');
     await tester.enterText(find.byKey(const Key('task-duration')), '7');
     await tester.scrollUntilVisible(
-        find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
     // Back on the Tasks tab with the new task listed.
     expect(find.text('Meditate'), findsOneWidget);
-    expect(find.textContaining('2026-07-13 → 2026-07-19 · 7 days'),
-        findsOneWidget);
+    expect(
+      find.textContaining('2026-07-13 → 2026-07-19 · 7 days'),
+      findsOneWidget,
+    );
 
     // And it was persisted under the signed-in user (the gateway also
     // holds the users/u profile doc created on sign-in).
-    final taskDoc = gateway.docs.entries
-        .singleWhere((e) => e.key.startsWith('users/u/tasks/'));
+    final taskDoc = gateway.docs.entries.singleWhere(
+      (e) => e.key.startsWith('users/u/tasks/'),
+    );
     expect(taskDoc.value['title'], 'Meditate');
     expect(taskDoc.value['durationDays'], 7);
   });
 
-  testWidgets('"N times a day" derives the interval and the majority target',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('"N times a day" derives the interval and the majority target', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     await tester.pumpWidget(appWith(repo, gateway: gateway));
     await tester.pumpAndSettle();
@@ -266,15 +283,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('task-title')), 'Drink water');
 
-    await tester.scrollUntilVisible(find.byKey(const Key('task-repeat')), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-repeat')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Many times a day'));
     await tester.pumpAndSettle();
 
     // Say the count instead of the gap: 5 across the 08:00–20:00 window.
     await tester.scrollUntilVisible(
-        find.byKey(const Key('task-repeat-by')), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.byKey(const Key('task-repeat-by')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('N times a day'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-reps')));
@@ -288,24 +310,31 @@ void main() {
       'Every 3 hours, 08:00–20:00 · 3 of 5 a day (over half)',
     );
 
-    await tester.scrollUntilVisible(find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
-    final recurrence = gateway.docs.entries
-        .singleWhere((e) => e.key.startsWith('users/u/tasks/'))
-        .value['recurrence'] as Map<String, dynamic>;
+    final recurrence =
+        gateway.docs.entries
+                .singleWhere((e) => e.key.startsWith('users/u/tasks/'))
+                .value['recurrence']
+            as Map<String, dynamic>;
     expect(recurrence['intervalMinutes'], 180);
     // Nothing is stored for the target: the majority rule is derived, so a
     // task keeps following it rather than freezing today's number.
     expect(recurrence['targetPerDay'], isNull);
   });
 
-  testWidgets('creating a "many times a day" task stores its window',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('creating a "many times a day" task stores its window', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     await tester.pumpWidget(appWith(repo, gateway: gateway));
     await tester.pumpAndSettle();
@@ -319,8 +348,11 @@ void main() {
     // Reminder time disappears: intraday tasks take their times from the
     // window instead.
     expect(find.byKey(const Key('task-reminder')), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('task-repeat')), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-repeat')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Many times a day'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-reminder')), findsNothing);
@@ -329,14 +361,15 @@ void main() {
     await tester.pumpAndSettle();
     // Default window 08:00–20:00 every 90 min ⇒ 9 reminders, target 8.
     expect(
-      tester
-          .widget<Text>(find.byKey(const Key('task-repeat-summary')))
-          .data,
+      tester.widget<Text>(find.byKey(const Key('task-repeat-summary'))).data,
       'Every 1h 30m, 08:00–20:00 · 8 of 9 a day',
     );
 
-    await tester.scrollUntilVisible(find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
@@ -352,8 +385,9 @@ void main() {
   });
 
   testWidgets('creating a target-days task pins its goal', (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     await tester.pumpWidget(appWith(repo, gateway: gateway));
     await tester.pumpAndSettle();
@@ -365,12 +399,17 @@ void main() {
     await tester.enterText(find.byKey(const Key('task-title')), 'Meditate');
     await tester.enterText(find.byKey(const Key('task-duration')), '21');
     await tester.scrollUntilVisible(
-        find.byKey(const Key('rule-targetDays')), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.byKey(const Key('rule-targetDays')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('rule-targetDays')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
@@ -382,38 +421,43 @@ void main() {
     expect(doc['targetDays'], 21);
   });
 
-  testWidgets('a target-days task that fell behind rolls its end date forward',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
-    final gateway = FakeFirestoreGateway();
-    // Started 3 days ago, 3-day goal, nothing ticked ⇒ must run to
-    // 2026-07-15 (day 1 of the remaining three is today).
-    gateway.docs['users/u/tasks/t1'] = {
-      'title': 'Meditate',
-      'startDate': '2026-07-11',
-      'durationDays': 3,
-      'completionMode': 'targetDays',
-      'targetDays': 3,
-      'status': 'active',
-      'createdAt': DateTime.utc(2026, 7, 11),
-      'updatedAt': DateTime.utc(2026, 7, 11),
-    };
-    await tester.pumpWidget(appWith(repo, gateway: gateway));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a target-days task that fell behind rolls its end date forward',
+    (tester) async {
+      final repo = FakeAuthRepository(
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      final gateway = FakeFirestoreGateway();
+      // Started 3 days ago, 3-day goal, nothing ticked ⇒ must run to
+      // 2026-07-15 (day 1 of the remaining three is today).
+      gateway.docs['users/u/tasks/t1'] = {
+        'title': 'Meditate',
+        'startDate': '2026-07-11',
+        'durationDays': 3,
+        'completionMode': 'targetDays',
+        'targetDays': 3,
+        'status': 'active',
+        'createdAt': DateTime.utc(2026, 7, 11),
+        'updatedAt': DateTime.utc(2026, 7, 11),
+      };
+      await tester.pumpWidget(appWith(repo, gateway: gateway));
+      await tester.pumpAndSettle();
 
-    expect(gateway.docs['users/u/tasks/t1']!['durationDays'], 5);
+      expect(gateway.docs['users/u/tasks/t1']!['durationDays'], 5);
 
-    await tester.tap(find.text('Tasks'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('2026-07-11 → 2026-07-15'), findsOneWidget);
-    expect(find.textContaining('target 3 done'), findsOneWidget);
-  });
+      await tester.tap(find.text('Tasks'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2026-07-11 → 2026-07-15'), findsOneWidget);
+      expect(find.textContaining('target 3 done'), findsOneWidget);
+    },
+  );
 
-  testWidgets('the completion rule can be changed on an existing task',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('the completion rule can be changed on an existing task', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     gateway.docs['users/u/tasks/t1'] = {
       'title': 'Meditate',
@@ -439,10 +483,12 @@ void main() {
     expect(gateway.docs['users/u/tasks/t1']!['targetDays'], 7);
   });
 
-  testWidgets('creating a task re-syncs reminders with the new task',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('creating a task re-syncs reminders with the new task', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final scheduler = FakeReminderScheduler();
     await tester.pumpWidget(appWith(repo, scheduler: scheduler));
     await tester.pumpAndSettle();
@@ -450,7 +496,6 @@ void main() {
     // Initial task-list load triggers a sync (empty list).
     expect(scheduler.syncedTaskLists, isNotEmpty);
     expect(scheduler.syncedTaskLists.last, isEmpty);
-    expect(scheduler.permissionRequests, greaterThan(0));
 
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
@@ -458,59 +503,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('task-title')), 'Stretch');
     await tester.scrollUntilVisible(
-        find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
     expect(scheduler.syncedTaskLists.last.map((t) => t.title), ['Stretch']);
+    // Permission is asked once there is something to remind about.
+    expect(scheduler.permissionRequests, 1);
   });
 
   testWidgets(
-      'notification "Mark completed" handler ticks today\'s log for the task',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
-    final gateway = FakeFirestoreGateway();
-    gateway.docs['users/u/tasks/t1'] = {
-      'title': 'Meditate',
-      'startDate': '2026-07-13',
-      'durationDays': 7,
-      'status': 'active',
-      'createdAt': DateTime.utc(2026, 7, 1),
-      'updatedAt': DateTime.utc(2026, 7, 1),
-    };
-    final scheduler = FakeReminderScheduler();
-    await tester
-        .pumpWidget(appWith(repo, gateway: gateway, scheduler: scheduler));
-    await tester.pumpAndSettle();
-
-    // AuthGate must have installed the foreground mark-completed handler.
-    expect(scheduler.onMarkCompleted, isNotNull);
-    await scheduler.onMarkCompleted!('t1');
-    await tester.pumpAndSettle();
-
-    final log = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'];
-    expect(log, isNotNull);
-    expect(log!['completed'], isTrue);
-    expect(log['completedAt'], isNotNull);
-
-    // The Today screen reflects it without a manual refresh: everything is
-    // done, so the banner shows and the card sits behind the toggle.
-    expect(find.byKey(const Key('all-done-banner')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('completed-toggle')));
-    await tester.pumpAndSettle();
-    final checkbox = tester
-        .widget<CheckboxListTile>(find.byKey(const ValueKey('tick-t1')));
-    expect(checkbox.value, isTrue);
-  });
-
-  group('Settings preferences', () {
-    testWidgets(
-        'toggling reminders off persists and cancels scheduled reminders',
-        (tester) async {
+    'notification "Mark completed" handler ticks today\'s log for the task',
+    (tester) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       final gateway = FakeFirestoreGateway();
       gateway.docs['users/u/tasks/t1'] = {
         'title': 'Meditate',
@@ -521,27 +531,127 @@ void main() {
         'updatedAt': DateTime.utc(2026, 7, 1),
       };
       final scheduler = FakeReminderScheduler();
-      await tester
-          .pumpWidget(appWith(repo, gateway: gateway, scheduler: scheduler));
+      await tester.pumpWidget(
+        appWith(repo, gateway: gateway, scheduler: scheduler),
+      );
       await tester.pumpAndSettle();
 
-      // Initial sync includes the active task.
-      expect(scheduler.syncedTaskLists.last, hasLength(1));
-
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('notifications-enabled')));
+      // AuthGate must have installed the foreground mark-completed handler.
+      expect(scheduler.onMarkCompleted, isNotNull);
+      await scheduler.onMarkCompleted!('t1');
       await tester.pumpAndSettle();
 
-      expect(
-          gateway.docs['users/u/settings/app']?['notificationsEnabled'], false);
-      expect(scheduler.syncedTaskLists.last, isEmpty);
-    });
+      final log = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'];
+      expect(log, isNotNull);
+      expect(log!['completed'], isTrue);
+      expect(log['completedAt'], isNotNull);
 
-    testWidgets('theme mode selection applies to MaterialApp and persists',
-        (tester) async {
+      // The Today screen reflects it without a manual refresh: everything is
+      // done, so the banner shows and the card sits behind the toggle.
+      expect(find.byKey(const Key('all-done-banner')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('completed-toggle')));
+      await tester.pumpAndSettle();
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.byKey(const ValueKey('tick-t1')),
+      );
+      expect(checkbox.value, isTrue);
+    },
+  );
+
+  testWidgets('notification tap on an intraday task counts a tick and records '
+      'its source and time', (tester) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
+    final gateway = FakeFirestoreGateway();
+    gateway.docs['users/u/tasks/t9'] = {
+      'title': 'Water',
+      'startDate': '2026-07-13',
+      'durationDays': 7,
+      'status': 'active',
+      'recurrence': {
+        'kind': 'intraday',
+        'startTime': '08:00',
+        'endTime': '16:00',
+        'intervalMinutes': 60,
+        'targetPerDay': 3,
+      },
+      'createdAt': DateTime.utc(2026, 7, 1),
+      'updatedAt': DateTime.utc(2026, 7, 1),
+    };
+    // 7 of 9 already logged: a tap must raise it, never clamp it to target.
+    gateway.docs['users/u/tasks/t9/daily_logs/2026-07-13'] = {
+      'date': '2026-07-13',
+      'count': 7,
+      'completed': true,
+      'completedAt': DateTime.utc(2026, 7, 13, 5),
+      'updatedAt': DateTime.utc(2026, 7, 13, 5),
+    };
+    final scheduler = FakeReminderScheduler();
+    await tester.pumpWidget(
+      appWith(repo, gateway: gateway, scheduler: scheduler),
+    );
+    await tester.pumpAndSettle();
+
+    await scheduler.onMarkCompleted!('t9');
+    await tester.pumpAndSettle();
+
+    final log = gateway.docs['users/u/tasks/t9/daily_logs/2026-07-13']!;
+    expect(log['count'], 8);
+    expect(log['completedAt'], DateTime.utc(2026, 7, 13, 5));
+    final event = gateway.docs.entries
+        .singleWhere((e) => e.key.startsWith('users/u/completion_events/'))
+        .value;
+    expect(event['source'], 'notification');
+    expect(event['action'], 'tick');
+    expect(event['countAfter'], 8);
+    expect(event['tappedAt'], isA<DateTime>());
+  });
+
+  group('Settings preferences', () {
+    testWidgets(
+      'toggling reminders off persists and cancels scheduled reminders',
+      (tester) async {
+        final repo = FakeAuthRepository(
+          initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+        );
+        final gateway = FakeFirestoreGateway();
+        gateway.docs['users/u/tasks/t1'] = {
+          'title': 'Meditate',
+          'startDate': '2026-07-13',
+          'durationDays': 7,
+          'status': 'active',
+          'createdAt': DateTime.utc(2026, 7, 1),
+          'updatedAt': DateTime.utc(2026, 7, 1),
+        };
+        final scheduler = FakeReminderScheduler();
+        await tester.pumpWidget(
+          appWith(repo, gateway: gateway, scheduler: scheduler),
+        );
+        await tester.pumpAndSettle();
+
+        // Initial sync includes the active task.
+        expect(scheduler.syncedTaskLists.last, hasLength(1));
+
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('notifications-enabled')));
+        await tester.pumpAndSettle();
+
+        expect(
+          gateway.docs['users/u/settings/app']?['notificationsEnabled'],
+          false,
+        );
+        expect(scheduler.syncedTaskLists.last, isEmpty);
+      },
+    );
+
+    testWidgets('theme mode selection applies to MaterialApp and persists', (
+      tester,
+    ) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       final gateway = FakeFirestoreGateway();
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
@@ -561,10 +671,12 @@ void main() {
       expect(app().themeMode, ThemeMode.dark);
     });
 
-    testWidgets('saved default duration pre-fills the add-task form',
-        (tester) async {
+    testWidgets('saved default duration pre-fills the add-task form', (
+      tester,
+    ) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       final gateway = FakeFirestoreGateway();
       gateway.docs['users/u/settings/app'] = {
         'defaultDurationDays': 30,
@@ -581,14 +693,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final field = tester.widget<TextFormField>(
-          find.byKey(const Key('task-duration')));
+        find.byKey(const Key('task-duration')),
+      );
       expect(field.controller!.text, '30');
     });
   });
 
   testWidgets('settings names the running build', (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -601,10 +715,12 @@ void main() {
     expect(find.text('DayForge 1.0.0 (dev build)'), findsOneWidget);
   });
 
-  testWidgets('settings test-notification tile fires an immediate one',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('settings test-notification tile fires an immediate one', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final scheduler = FakeReminderScheduler();
     await tester.pumpWidget(appWith(repo, scheduler: scheduler));
     await tester.pumpAndSettle();
@@ -619,46 +735,57 @@ void main() {
     expect(scheduler.shownNow.single, contains('Test notification'));
   });
 
-  testWidgets('picking a reminder sound persists it, previews it and re-syncs',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
-    final gateway = FakeFirestoreGateway();
-    final scheduler = FakeReminderScheduler();
-    await tester.pumpWidget(
-        appWith(repo, gateway: gateway, scheduler: scheduler));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'picking a reminder sound persists it, previews it and re-syncs',
+    (tester) async {
+      final repo = FakeAuthRepository(
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      final gateway = FakeFirestoreGateway();
+      final scheduler = FakeReminderScheduler();
+      await tester.pumpWidget(
+        appWith(repo, gateway: gateway, scheduler: scheduler),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    // Default is the alarm tone — reminders exist to be noticed.
-    expect(find.text('Alarm (loud)'), findsOneWidget);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      // Default is the alarm tone — reminders exist to be noticed.
+      expect(find.text('Alarm (loud)'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('reminder-sound')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('sound-preview-chime')));
-    await tester.pumpAndSettle();
-    expect(scheduler.shownSounds.last.sound.id, 'chime');
+      await tester.tap(find.byKey(const Key('reminder-sound')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sound-preview-chime')));
+      await tester.pumpAndSettle();
+      expect(scheduler.shownSounds.last.sound.id, 'chime');
 
-    await tester.tap(find.byKey(const Key('sound-chime')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sound-chime')));
+      await tester.pumpAndSettle();
 
-    expect(gateway.docs['users/u/settings/app']?['reminderSoundId'], 'chime');
-    expect(scheduler.lastOptions?.sound.sound.id, 'chime');
-  });
+      expect(gateway.docs['users/u/settings/app']?['reminderSoundId'], 'chime');
+      expect(scheduler.lastOptions?.sound.sound.id, 'chime');
+    },
+  );
 
-
-  testWidgets('device sound pick stores the URI and label (Android only)',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('device sound pick stores the URI and label (Android only)', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     final scheduler = FakeReminderScheduler();
     final picker = FakeDeviceSoundPicker(
       result: (uri: 'content://media/alarm/7', label: 'Oxygen'),
     );
-    await tester.pumpWidget(appWith(repo,
-        gateway: gateway, scheduler: scheduler, soundPicker: picker));
+    await tester.pumpWidget(
+      appWith(
+        repo,
+        gateway: gateway,
+        scheduler: scheduler,
+        soundPicker: picker,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Settings'));
@@ -678,10 +805,12 @@ void main() {
     expect(find.text('Oxygen'), findsOneWidget);
   });
 
-  testWidgets('platforms without a system picker do not offer one',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('platforms without a system picker do not offer one', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -693,14 +822,17 @@ void main() {
     expect(find.byKey(const Key('sound-device')), findsNothing);
   });
 
-  testWidgets('alarm volume switch persists and reaches the scheduler',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('alarm volume switch persists and reaches the scheduler', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     final gateway = FakeFirestoreGateway();
     final scheduler = FakeReminderScheduler();
     await tester.pumpWidget(
-        appWith(repo, gateway: gateway, scheduler: scheduler));
+      appWith(repo, gateway: gateway, scheduler: scheduler),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Settings'));
@@ -712,11 +844,13 @@ void main() {
     expect(scheduler.lastOptions?.sound.alarmVolume, isFalse);
   });
 
-  testWidgets('changing snooze duration re-syncs reminders with it',
-      (tester) async {
+  testWidgets('changing snooze duration re-syncs reminders with it', (
+    tester,
+  ) async {
     final scheduler = FakeReminderScheduler();
     final repo = FakeAuthRepository(
-        initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo, scheduler: scheduler));
     await tester.pumpAndSettle();
 
@@ -731,10 +865,12 @@ void main() {
     expect(scheduler.lastSnoozeMinutes, 30);
   });
 
-  testWidgets('add-task form rejects a missing title and bad duration',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('add-task form rejects a missing title and bad duration', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -745,8 +881,10 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('task-duration')), '0');
     await tester.scrollUntilVisible(
-        find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
@@ -755,18 +893,17 @@ void main() {
   });
 
   group('Today screen', () {
-    Map<String, dynamic> seedTask(String title, String startDate, int days) =>
-        {
-          'title': title,
-          'description': null,
-          'category': null,
-          'startDate': startDate,
-          'durationDays': days,
-          'reminderTime': null,
-          'status': 'active',
-          'createdAt': DateTime.utc(2026, 7, 1),
-          'updatedAt': DateTime.utc(2026, 7, 1),
-        };
+    Map<String, dynamic> seedTask(String title, String startDate, int days) => {
+      'title': title,
+      'description': null,
+      'category': null,
+      'startDate': startDate,
+      'durationDays': days,
+      'reminderTime': null,
+      'status': 'active',
+      'createdAt': DateTime.utc(2026, 7, 1),
+      'updatedAt': DateTime.utc(2026, 7, 1),
+    };
 
     late FakeFirestoreGateway gateway;
     late FakeReminderScheduler scheduler;
@@ -774,17 +911,21 @@ void main() {
     setUp(() {
       gateway = FakeFirestoreGateway();
       scheduler = FakeReminderScheduler();
-      gateway.docs['users/u/tasks/t1'] =
-          seedTask('Meditate', '2026-07-13', 7);
-      gateway.docs['users/u/tasks/t2'] =
-          seedTask('Future task', '2026-08-01', 7);
+      gateway.docs['users/u/tasks/t1'] = seedTask('Meditate', '2026-07-13', 7);
+      gateway.docs['users/u/tasks/t2'] = seedTask(
+        'Future task',
+        '2026-08-01',
+        7,
+      );
     });
 
     Future<void> pumpSignedIn(WidgetTester tester) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(
-          appWith(repo, gateway: gateway, scheduler: scheduler));
+        appWith(repo, gateway: gateway, scheduler: scheduler),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -798,8 +939,7 @@ void main() {
       expect(find.byKey(const Key('daily-quote')), findsOneWidget);
     });
 
-    testWidgets('ticking the checkbox persists the daily log',
-        (tester) async {
+    testWidgets('ticking the checkbox persists the daily log', (tester) async {
       await pumpSignedIn(tester);
 
       await tester.tap(find.byKey(const ValueKey('tick-t1')));
@@ -821,38 +961,39 @@ void main() {
       // gateway replaces the stored map on every merge write.)
       await tester.tap(find.byKey(const ValueKey('tick-t1')));
       await tester.pumpAndSettle();
-      final unticked =
-          gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'];
+      final unticked = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'];
       expect(unticked!['completed'], isFalse);
       expect(unticked['completedAt'], isNull);
       expect(unticked['date'], '2026-07-13');
     });
 
     testWidgets(
-        'ticking early drops today\'s reminder; unticking restores it',
-        (tester) async {
-      await pumpSignedIn(tester);
+      'ticking early drops today\'s reminder; unticking restores it',
+      (tester) async {
+        await pumpSignedIn(tester);
 
-      // Before the tick the task is armed for today.
-      expect(scheduler.lastOptions?.completedToday, isEmpty);
+        // Before the tick the task is armed for today.
+        expect(scheduler.lastOptions?.completedToday, isEmpty);
 
-      await tester.tap(find.byKey(const ValueKey('tick-t1')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('tick-t1')));
+        await tester.pumpAndSettle();
 
-      expect(scheduler.lastOptions?.completedToday, contains('t1'));
+        expect(scheduler.lastOptions?.completedToday, contains('t1'));
 
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('completed-toggle')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tick-t1')));
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('completed-toggle')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('tick-t1')));
+        await tester.pumpAndSettle();
 
-      expect(scheduler.lastOptions?.completedToday, isEmpty);
-    });
+        expect(scheduler.lastOptions?.completedToday, isEmpty);
+      },
+    );
 
-    testWidgets('an intraday task counts ticks up to its daily target',
-        (tester) async {
+    testWidgets('an intraday task counts ticks up to its daily target', (
+      tester,
+    ) async {
       gateway.docs['users/u/tasks/t3'] = {
         ...seedTask('Drink water', '2026-07-13', 21),
         'recurrence': {
@@ -866,13 +1007,17 @@ void main() {
       await pumpSignedIn(tester);
 
       expect(find.byKey(const ValueKey('count-t3')), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('count-t3'))).data,
-          '0/3');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('count-t3'))).data,
+        '0/3',
+      );
 
       await tester.tap(find.byKey(const ValueKey('tick-t3')));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('count-t3'))).data,
-          '1/3');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('count-t3'))).data,
+        '1/3',
+      );
       var log = gateway.docs['users/u/tasks/t3/daily_logs/2026-07-13']!;
       expect(log['count'], 1);
       expect(log['completed'], isFalse);
@@ -903,12 +1048,48 @@ void main() {
       expect(scheduler.lastOptions?.completedToday, isNot(contains('t3')));
     });
 
-    testWidgets('submitting a remark persists it beside the checkbox',
-        (tester) async {
+    testWidgets('a note typed just before ticking is not lost', (tester) async {
       await pumpSignedIn(tester);
 
       await tester.enterText(
-          find.byKey(const ValueKey('remark-t1')), 'went well');
+        find.byKey(const ValueKey('remark-t1')),
+        'quick note',
+      );
+      // No submit, no focus change: straight to the checkbox, which
+      // collapses the card.
+      await tester.tap(find.byKey(const ValueKey('tick-t1')));
+      await tester.pumpAndSettle();
+
+      final log = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13']!;
+      expect(log['remark'], 'quick note');
+      expect(log['completed'], isTrue);
+    });
+
+    testWidgets('a pause in typing saves the note without leaving the field', (
+      tester,
+    ) async {
+      await pumpSignedIn(tester);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('remark-t1')),
+        'typed then paused',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      final log = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'];
+      expect(log!['remark'], 'typed then paused');
+    });
+
+    testWidgets('submitting a remark persists it beside the checkbox', (
+      tester,
+    ) async {
+      await pumpSignedIn(tester);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('remark-t1')),
+        'went well',
+      );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
@@ -916,8 +1097,9 @@ void main() {
       expect(log!['remark'], 'went well');
     });
 
-    testWidgets('Progress tab shows streak and completion for a task',
-        (tester) async {
+    testWidgets('Progress tab shows streak and completion for a task', (
+      tester,
+    ) async {
       // 2 completed days ending today, 1 elapsed day missed (Jul 11).
       gateway.docs['users/u/tasks/t1/daily_logs/2026-07-12'] = {
         'date': '2026-07-12',
@@ -938,10 +1120,7 @@ void main() {
       // today per seedTask; streak counts both ticked days.
       expect(find.byKey(const ValueKey('streak-t1')), findsOneWidget);
       expect(find.text('2 days'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('completion-t1')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('completion-t1')), findsOneWidget);
       // Future task appears too (not archived), showing its start date.
       expect(find.text('Starts 2026-08-01'), findsOneWidget);
     });
@@ -977,16 +1156,21 @@ void main() {
       expect(find.byKey(const ValueKey('heat-2026-07-14')), findsNothing);
     });
 
-    testWidgets('heatmap adapts: no overflow in portrait, wider on desktop',
-        (tester) async {
+    testWidgets('heatmap adapts: no overflow in portrait, wider on desktop', (
+      tester,
+    ) async {
       await pumpSignedIn(tester);
 
       // One heat cell exists per rendered (non-future) day, so counting
       // them measures how many week columns the grid chose to show.
       int cellCount() => tester
-          .widgetList(find.byWidgetPredicate((w) =>
-              w.key is ValueKey<String> &&
-              (w.key as ValueKey<String>).value.startsWith('heat-')))
+          .widgetList(
+            find.byWidgetPredicate(
+              (w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key as ValueKey<String>).value.startsWith('heat-'),
+            ),
+          )
           .length;
 
       // Mobile portrait: everything must fit — a RenderFlex overflow here
@@ -1006,8 +1190,9 @@ void main() {
       expect(cellCount(), greaterThan(narrowCells));
     });
 
-    testWidgets('task detail shows the calendar and remark history',
-        (tester) async {
+    testWidgets('task detail shows the calendar and remark history', (
+      tester,
+    ) async {
       gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'] = {
         'date': '2026-07-13',
         'completed': true,
@@ -1026,10 +1211,12 @@ void main() {
 
       // Day numbers scale with the circle (readable, capped 12–22) and the
       // grid itself stays ≤420px wide even on desktop-width surfaces.
-      final dayText = tester.widget<Text>(find.descendant(
-        of: find.byKey(const ValueKey('cal-2026-07-13')),
-        matching: find.text('13'),
-      ));
+      final dayText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('cal-2026-07-13')),
+          matching: find.text('13'),
+        ),
+      );
       expect(dayText.style?.fontSize, greaterThanOrEqualTo(12));
       expect(dayText.style?.fontSize, lessThanOrEqualTo(22));
       expect(
@@ -1068,48 +1255,48 @@ void main() {
       await tester.tap(find.byKey(const Key('completed-toggle')));
       await tester.pumpAndSettle();
       final checkbox = tester.widget<CheckboxListTile>(
-          find.byKey(const ValueKey('tick-t1')));
+        find.byKey(const ValueKey('tick-t1')),
+      );
       expect(checkbox.value, isTrue);
       expect(find.text('done early'), findsOneWidget);
     });
 
     testWidgets(
-        'ticked tasks hide behind the Completed header until expanded',
-        (tester) async {
-      gateway.docs['users/u/tasks/t3'] =
-          seedTask('Journal', '2026-07-13', 7);
-      gateway.docs['users/u/tasks/t3/daily_logs/2026-07-13'] = {
-        'date': '2026-07-13',
-        'completed': true,
-        'updatedAt': DateTime.utc(2026, 7, 13),
-      };
-      await pumpSignedIn(tester);
+      'ticked tasks hide behind the Completed header until expanded',
+      (tester) async {
+        gateway.docs['users/u/tasks/t3'] = seedTask('Journal', '2026-07-13', 7);
+        gateway.docs['users/u/tasks/t3/daily_logs/2026-07-13'] = {
+          'date': '2026-07-13',
+          'completed': true,
+          'updatedAt': DateTime.utc(2026, 7, 13),
+        };
+        await pumpSignedIn(tester);
 
-      // Completed Journal is hidden; only the header with its count shows.
-      expect(find.text('Completed today (1)'), findsOneWidget);
-      expect(find.text('Journal'), findsNothing);
-      expect(find.byKey(const Key('all-done-banner')), findsNothing);
+        // Completed Journal is hidden; only the header with its count shows.
+        expect(find.text('Completed today (1)'), findsOneWidget);
+        expect(find.text('Journal'), findsNothing);
+        expect(find.byKey(const Key('all-done-banner')), findsNothing);
 
-      // Expanding reveals it below pending Meditate and the header.
-      await tester.tap(find.byKey(const Key('completed-toggle')));
-      await tester.pumpAndSettle();
-      final meditateY = tester.getTopLeft(find.text('Meditate')).dy;
-      final headerY =
-          tester.getTopLeft(find.byKey(const Key('completed-header'))).dy;
-      final journalY = tester.getTopLeft(find.text('Journal')).dy;
-      expect(meditateY, lessThan(headerY));
-      expect(headerY, lessThan(journalY));
+        // Expanding reveals it below pending Meditate and the header.
+        await tester.tap(find.byKey(const Key('completed-toggle')));
+        await tester.pumpAndSettle();
+        final meditateY = tester.getTopLeft(find.text('Meditate')).dy;
+        final headerY = tester
+            .getTopLeft(find.byKey(const Key('completed-header')))
+            .dy;
+        final journalY = tester.getTopLeft(find.text('Journal')).dy;
+        expect(meditateY, lessThan(headerY));
+        expect(headerY, lessThan(journalY));
 
-      // Collapsing hides it again.
-      await tester.tap(find.byKey(const Key('completed-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.text('Journal'), findsNothing);
-    });
+        // Collapsing hides it again.
+        await tester.tap(find.byKey(const Key('completed-toggle')));
+        await tester.pumpAndSettle();
+        expect(find.text('Journal'), findsNothing);
+      },
+    );
 
-    testWidgets(
-        'ticking the last pending task centres the congrats banner and '
-        'hides the completed tasks',
-        (tester) async {
+    testWidgets('ticking the last pending task centres the congrats banner and '
+        'hides the completed tasks', (tester) async {
       await pumpSignedIn(tester);
       expect(find.byKey(const Key('all-done-banner')), findsNothing);
 
@@ -1121,8 +1308,9 @@ void main() {
       // Ticking also pops an encouragement quote snackbar.
       expect(find.textContaining('✓ '), findsOneWidget);
       // The banner sits centred on the screen, not at the top.
-      final bannerCenter =
-          tester.getCenter(find.byKey(const Key('all-done-banner')));
+      final bannerCenter = tester.getCenter(
+        find.byKey(const Key('all-done-banner')),
+      );
       final screen = tester.getSize(find.byType(Scaffold).first);
       expect(bannerCenter.dy, greaterThan(screen.height * 0.25));
       expect(bannerCenter.dy, lessThan(screen.height * 0.75));
@@ -1144,38 +1332,48 @@ void main() {
   group('Tasks tab management', () {
     late FakeFirestoreGateway gateway;
 
-    Map<String, dynamic> seed(String title, String status,
-            {String? category}) =>
-        {
-          'title': title,
-          'category': category,
-          'startDate': '2026-07-13',
-          'durationDays': 7,
-          'status': status,
-          'createdAt': DateTime.utc(2026, 7, 1),
-          'updatedAt': DateTime.utc(2026, 7, 1),
-        };
+    Map<String, dynamic> seed(
+      String title,
+      String status, {
+      String? category,
+    }) => {
+      'title': title,
+      'category': category,
+      'startDate': '2026-07-13',
+      'durationDays': 7,
+      'status': status,
+      'createdAt': DateTime.utc(2026, 7, 1),
+      'updatedAt': DateTime.utc(2026, 7, 1),
+    };
 
     setUp(() {
       gateway = FakeFirestoreGateway();
-      gateway.docs['users/u/tasks/t1'] =
-          seed('Meditate', 'active', category: 'health');
+      gateway.docs['users/u/tasks/t1'] = seed(
+        'Meditate',
+        'active',
+        category: 'health',
+      );
       gateway.docs['users/u/tasks/t2'] = seed('Old habit', 'archived');
-      gateway.docs['users/u/tasks/t3'] =
-          seed('Read book', 'active', category: 'learning');
+      gateway.docs['users/u/tasks/t3'] = seed(
+        'Read book',
+        'active',
+        category: 'learning',
+      );
     });
 
     Future<void> pumpTasksTab(WidgetTester tester) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tasks'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('defaults to active; archived tasks never appear here',
-        (tester) async {
+    testWidgets('defaults to active; archived tasks never appear here', (
+      tester,
+    ) async {
       await pumpTasksTab(tester);
 
       expect(find.text('Meditate'), findsOneWidget);
@@ -1189,8 +1387,9 @@ void main() {
       expect(find.text('Old habit'), findsNothing);
     });
 
-    testWidgets('tapping the selected status chip again resets to All',
-        (tester) async {
+    testWidgets('tapping the selected status chip again resets to All', (
+      tester,
+    ) async {
       gateway.docs['users/u/tasks/t4'] = seed('Done thing', 'completed');
       await pumpTasksTab(tester);
 
@@ -1204,8 +1403,9 @@ void main() {
       expect(find.text('Meditate'), findsOneWidget);
     });
 
-    testWidgets('Change reminder time sets and clears a per-task override',
-        (tester) async {
+    testWidgets('Change reminder time sets and clears a per-task override', (
+      tester,
+    ) async {
       await pumpTasksTab(tester);
 
       await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
@@ -1233,39 +1433,43 @@ void main() {
     });
 
     testWidgets(
-        'new task takes suggested and custom categories; they persist',
-        (tester) async {
-      await pumpTasksTab(tester);
+      'new task takes suggested and custom categories; they persist',
+      (tester) async {
+        await pumpTasksTab(tester);
 
-      await tester.tap(find.byKey(const Key('add-task')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('task-title')), 'Guitar');
+        await tester.tap(find.byKey(const Key('add-task')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('task-title')), 'Guitar');
 
-      // One suggested chip + one custom category.
-      await tester.tap(find.byKey(const Key('cat-Health')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const Key('task-category')), 'Music');
-      await tester.tap(find.byKey(const Key('add-category')));
-      await tester.pumpAndSettle();
-      // The custom chip appears selected.
-      expect(find.byKey(const Key('cat-Music')), findsOneWidget);
+        // One suggested chip + one custom category.
+        await tester.tap(find.byKey(const Key('cat-Health')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('task-category')), 'Music');
+        await tester.tap(find.byKey(const Key('add-category')));
+        await tester.pumpAndSettle();
+        // The custom chip appears selected.
+        expect(find.byKey(const Key('cat-Music')), findsOneWidget);
 
-      await tester.scrollUntilVisible(
-          find.byKey(const Key('task-submit')), 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.byKey(const Key('task-submit')));
-      await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('task-submit')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const Key('task-submit')));
+        await tester.pumpAndSettle();
 
-      final doc = gateway.docs.entries
-          .singleWhere((e) =>
-              e.key.startsWith('users/u/tasks/') &&
-              e.value['title'] == 'Guitar')
-          .value;
-      expect(doc['categories'], ['Health', 'Music']);
-      // The new categories join the Tasks filter chips.
-      expect(find.byKey(const Key('filter-cat-Music')), findsOneWidget);
-    });
+        final doc = gateway.docs.entries
+            .singleWhere(
+              (e) =>
+                  e.key.startsWith('users/u/tasks/') &&
+                  e.value['title'] == 'Guitar',
+            )
+            .value;
+        expect(doc['categories'], ['Health', 'Music']);
+        // The new categories join the Tasks filter chips.
+        expect(find.byKey(const Key('filter-cat-Music')), findsOneWidget);
+      },
+    );
 
     testWidgets('Progress filters tasks by category', (tester) async {
       await pumpTasksTab(tester);
@@ -1287,15 +1491,16 @@ void main() {
       expect(find.byKey(const ValueKey('progress-card-t3')), findsOneWidget);
     });
 
-    testWidgets('Change deadline recomputes the duration from the start date',
-        (tester) async {
+    testWidgets('Change deadline recomputes the duration from the start date', (
+      tester,
+    ) async {
       await pumpTasksTab(tester);
 
       // t1 runs 2026-07-13 + 7 days → ends 2026-07-19.
       Finder inTile(String text) => find.descendant(
-            of: find.byKey(const ValueKey('task-tile-t1')),
-            matching: find.textContaining(text),
-          );
+        of: find.byKey(const ValueKey('task-tile-t1')),
+        matching: find.textContaining(text),
+      );
       expect(inTile('→ 2026-07-19 · 7 days'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
@@ -1310,12 +1515,15 @@ void main() {
 
       expect(gateway.docs['users/u/tasks/t1']!['durationDays'], 13);
       expect(inTile('→ 2026-07-25 · 13 days'), findsOneWidget);
-      expect(find.textContaining('Deadline moved to 2026-07-25'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Deadline moved to 2026-07-25'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('Settings → Archived tasks lists, restores and deletes',
-        (tester) async {
+    testWidgets('Settings → Archived tasks lists, restores and deletes', (
+      tester,
+    ) async {
       await pumpTasksTab(tester);
 
       await tester.tap(find.text('Settings'));
@@ -1339,8 +1547,7 @@ void main() {
       expect(find.textContaining('Nothing archived'), findsOneWidget);
     });
 
-    testWidgets('search and category filters narrow the list',
-        (tester) async {
+    testWidgets('search and category filters narrow the list', (tester) async {
       await pumpTasksTab(tester);
 
       await tester.enterText(find.byKey(const Key('task-search')), 'read');
@@ -1368,8 +1575,9 @@ void main() {
       expect(find.text('Meditate'), findsNothing);
     });
 
-    testWidgets('delete requires confirmation and removes logs',
-        (tester) async {
+    testWidgets('delete requires confirmation and removes logs', (
+      tester,
+    ) async {
       gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'] = {
         'date': '2026-07-13',
         'completed': true,
@@ -1395,31 +1603,36 @@ void main() {
 
   group('Onboarding and layout polish', () {
     testWidgets(
-        'first run: Today explains the loop and its button adds a task',
-        (tester) async {
-      final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
-      await tester.pumpWidget(appWith(repo));
-      await tester.pumpAndSettle();
+      'first run: Today explains the loop and its button adds a task',
+      (tester) async {
+        final repo = FakeAuthRepository(
+          initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+        );
+        await tester.pumpWidget(appWith(repo));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Build a habit in three steps'), findsOneWidget);
+        expect(find.text('Build a habit in three steps'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('onboarding-add-task')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('task-title')), 'Stretch');
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('task-submit')), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.byKey(const Key('task-submit')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('onboarding-add-task')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('task-title')), 'Stretch');
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('task-submit')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const Key('task-submit')));
+        await tester.pumpAndSettle();
 
-      // Back on Today: the new task is active immediately, onboarding gone.
-      expect(find.text('Stretch'), findsOneWidget);
-      expect(find.text('Build a habit in three steps'), findsNothing);
-    });
+        // Back on Today: the new task is active immediately, onboarding gone.
+        expect(find.text('Stretch'), findsOneWidget);
+        expect(find.text('Build a habit in three steps'), findsNothing);
+      },
+    );
 
-    testWidgets('tasks with none active today get a distinct empty state',
-        (tester) async {
+    testWidgets('tasks with none active today get a distinct empty state', (
+      tester,
+    ) async {
       final gateway = FakeFirestoreGateway();
       gateway.docs['users/u/tasks/t1'] = {
         'title': 'Future task',
@@ -1430,17 +1643,21 @@ void main() {
         'updatedAt': DateTime.utc(2026, 7, 1),
       };
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Nothing scheduled for today'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Nothing scheduled for today'),
+        findsOneWidget,
+      );
       expect(find.text('Build a habit in three steps'), findsNothing);
     });
 
-    testWidgets('desktop width: list content is capped, not edge-to-edge',
-        (tester) async {
+    testWidgets('desktop width: list content is capped, not edge-to-edge', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1600, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -1455,7 +1672,8 @@ void main() {
         'updatedAt': DateTime.utc(2026, 7, 1),
       };
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
 
@@ -1465,8 +1683,9 @@ void main() {
   });
 
   group('Error and retry', () {
-    testWidgets('failed task load shows a friendly retry that recovers',
-        (tester) async {
+    testWidgets('failed task load shows a friendly retry that recovers', (
+      tester,
+    ) async {
       final gateway = FlakyFirestoreGateway();
       gateway.docs['users/u/tasks/t1'] = {
         'title': 'Meditate',
@@ -1479,7 +1698,8 @@ void main() {
       gateway.failCollectionReads = true;
 
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
 
@@ -1524,9 +1744,11 @@ void main() {
 
     Future<void> openExportDialog(WidgetTester tester) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
-      await tester
-          .pumpWidget(appWith(repo, gateway: gateway, exportSaver: saver));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
+      await tester.pumpWidget(
+        appWith(repo, gateway: gateway, exportSaver: saver),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
@@ -1541,8 +1763,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('JSON export hands the full dataset to the saver',
-        (tester) async {
+    testWidgets('JSON export hands the full dataset to the saver', (
+      tester,
+    ) async {
       await openExportDialog(tester);
 
       await tester.tap(find.byKey(const Key('export-json')));
@@ -1553,21 +1776,25 @@ void main() {
       final parsed = jsonDecode(export.content) as Map<String, dynamic>;
       final task = (parsed['tasks'] as List).single as Map<String, dynamic>;
       expect(task['title'], 'Meditate');
-      expect(((task['dailyLogs'] as List).single as Map)['remark'],
-          'good session');
+      expect(
+        ((task['dailyLogs'] as List).single as Map)['remark'],
+        'good session',
+      );
       expect(find.text('Exported to /fake/export'), findsOneWidget);
     });
 
-    testWidgets('CSV export produces log rows; cancel reports it',
-        (tester) async {
+    testWidgets('CSV export produces log rows; cancel reports it', (
+      tester,
+    ) async {
       await openExportDialog(tester);
       await tester.tap(find.byKey(const Key('export-csv')));
       await tester.pumpAndSettle();
 
-      expect(saver.saved.single.fileName,
-          'dayforge_export_2026-07-13.csv');
-      expect(saver.saved.single.content,
-          contains('t1,Meditate,,active,2026-07-10,2026-07-16,7,2026-07-12'));
+      expect(saver.saved.single.fileName, 'dayforge_export_2026-07-13.csv');
+      expect(
+        saver.saved.single.content,
+        contains('t1,Meditate,,active,2026-07-10,2026-07-16,7,2026-07-12'),
+      );
 
       // Second run: the user cancels the save dialog. Let the first
       // snackbar's 4s timer expire so the cancel message isn't queued.
@@ -1584,10 +1811,12 @@ void main() {
     });
   });
 
-  testWidgets('wide layout uses a navigation rail, narrow uses a bottom bar',
-      (tester) async {
-    final repo =
-        FakeAuthRepository(initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+  testWidgets('wide layout uses a navigation rail, narrow uses a bottom bar', (
+    tester,
+  ) async {
+    final repo = FakeAuthRepository(
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
 
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -1606,7 +1835,8 @@ void main() {
 
   testWidgets('the + button is on every tab except Settings', (tester) async {
     final repo = FakeAuthRepository(
-        initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+      initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+    );
     await tester.pumpWidget(appWith(repo));
     await tester.pumpAndSettle();
 
@@ -1633,8 +1863,9 @@ void main() {
     expect(find.text('New task'), findsOneWidget);
   });
 
-  testWidgets('invalid form input is rejected before hitting the repo',
-      (tester) async {
+  testWidgets('invalid form input is rejected before hitting the repo', (
+    tester,
+  ) async {
     await tester.pumpWidget(appWith(FakeAuthRepository()));
     await tester.pumpAndSettle();
 
@@ -1648,11 +1879,13 @@ void main() {
   });
 
   group('First-run tutorial', () {
-    testWidgets('spotlights each section, NEXT walks the tabs, DONE ends it',
-        (tester) async {
+    testWidgets('spotlights each section, NEXT walks the tabs, DONE ends it', (
+      tester,
+    ) async {
       final store = FakeTutorialStore(seen: false);
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, tutorialStore: store));
       await tester.pumpAndSettle();
 
@@ -1680,11 +1913,13 @@ void main() {
       expect(store.seen, isTrue);
     });
 
-    testWidgets('Skip ends the tour immediately and marks it seen',
-        (tester) async {
+    testWidgets('Skip ends the tour immediately and marks it seen', (
+      tester,
+    ) async {
       final store = FakeTutorialStore(seen: false);
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, tutorialStore: store));
       await tester.pumpAndSettle();
 
@@ -1696,10 +1931,12 @@ void main() {
       expect(store.seen, isTrue);
     });
 
-    testWidgets('a device that has seen the tour never shows it',
-        (tester) async {
+    testWidgets('a device that has seen the tour never shows it', (
+      tester,
+    ) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo)); // default store: seen
       await tester.pumpAndSettle();
 
@@ -1728,7 +1965,8 @@ void main() {
 
     Future<void> openBackfill(WidgetTester tester) async {
       final repo = FakeAuthRepository(
-          initialUser: const AppUser(uid: 'u', email: 'a@b.com'));
+        initialUser: const AppUser(uid: 'u', email: 'a@b.com'),
+      );
       await tester.pumpWidget(appWith(repo, gateway: gateway));
       await tester.pumpAndSettle();
 
@@ -1768,8 +2006,9 @@ void main() {
       expect(log['completedAt'], isNotNull);
     });
 
-    testWidgets('day list covers start..today only — no future days',
-        (tester) async {
+    testWidgets('day list covers start..today only — no future days', (
+      tester,
+    ) async {
       await openBackfill(tester);
 
       await tester.tap(find.byKey(const Key('backfill-task')));

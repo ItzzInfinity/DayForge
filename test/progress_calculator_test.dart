@@ -16,10 +16,10 @@ Task makeTask({String startDate = '2026-07-01', int durationDays = 21}) {
 }
 
 DailyLog log(String date, {bool completed = true}) => DailyLog(
-      date: date,
-      completed: completed,
-      updatedAt: DateTime.utc(2026, 7, 1),
-    );
+  date: date,
+  completed: completed,
+  updatedAt: DateTime.utc(2026, 7, 1),
+);
 
 void main() {
   final today = DateTime(2026, 7, 13);

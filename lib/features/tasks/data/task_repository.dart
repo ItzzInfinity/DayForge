@@ -55,11 +55,10 @@ class TaskRepository {
   }
 
   Future<void> setStatus(String id, TaskStatus status) {
-    return _gateway.setDocument(
-      _doc(id),
-      {'status': status.name, 'updatedAt': DateTime.now().toUtc()},
-      merge: true,
-    );
+    return _gateway.setDocument(_doc(id), {
+      'status': status.name,
+      'updatedAt': DateTime.now().toUtc(),
+    }, merge: true);
   }
 
   /// Deletes the task and its daily logs (Firestore does not cascade
@@ -85,9 +84,8 @@ class TaskRepository {
       _gateway.watchCollection(_collection).map(_sorted);
 
   static List<Task> _sorted(List<DocRecord> records) {
-    final tasks = [
-      for (final r in records) Task.fromMap(r.id, r.data),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final tasks = [for (final r in records) Task.fromMap(r.id, r.data)]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return tasks;
   }
 }

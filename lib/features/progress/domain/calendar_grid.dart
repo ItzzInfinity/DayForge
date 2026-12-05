@@ -53,8 +53,7 @@ List<DateTime?> monthCells(int year, int month) {
   final daysInMonth = DateTime.utc(year, month + 1, 0).day;
   return [
     for (var i = 0; i < first.weekday - 1; i++) null,
-    for (var day = 1; day <= daysInMonth; day++)
-      DateTime.utc(year, month, day),
+    for (var day = 1; day <= daysInMonth; day++) DateTime.utc(year, month, day),
   ];
 }
 

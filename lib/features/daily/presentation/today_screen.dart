@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,7 @@ import '../../tasks/domain/task.dart';
 import '../../tasks/presentation/add_task_fab.dart';
 import '../../tasks/presentation/add_task_screen.dart';
 import '../../tasks/providers.dart';
+import '../data/daily_log_repository.dart';
 import '../domain/daily_log.dart';
 import '../providers.dart';
 
@@ -45,107 +48,111 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             Text('DayForge', style: theme.textTheme.titleLarge),
             Text(
               'Today · $dateKey',
-              style: theme.textTheme.labelMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
       ),
-      floatingActionButton:
-          const AddTaskFab(key: Key('add-task-today'), heroTag: 'fab-today'),
+      floatingActionButton: const AddTaskFab(
+        key: Key('add-task-today'),
+        heroTag: 'fab-today',
+      ),
       body: ContentWidth(
-          child: tasksAsync.when(
-        data: (tasks) {
-          if (tasks.isEmpty) return const _OnboardingEmpty();
-          final active = [
-            for (final task in tasks)
-              if (task.isActiveOn(date)) task
-          ];
-          if (active.isEmpty) {
-            return const Center(
-              child: Text(
-                'Nothing scheduled for today.\n'
-                'Your tasks have ended, start later, or are paused — '
-                'see the Tasks tab.',
-                textAlign: TextAlign.center,
-              ),
-            );
-          }
-          // Ticked tasks sink below the pending ones so the focus stays on
-          // what's left; a banner celebrates when everything is done.
-          final logs = {
-            for (final task in active)
-              task.id: ref.watch(todayLogProvider(task.id)),
-          };
-          bool done(Task task) => logs[task.id]?.value?.completed ?? false;
-          final pending = [
-            for (final task in active)
-              if (!done(task)) task
-          ];
-          final completed = [
-            for (final task in active)
-              if (done(task)) task
-          ];
-          final allDone = pending.isEmpty &&
-              logs.values.every((log) => log.hasValue);
+        child: tasksAsync.when(
+          data: (tasks) {
+            if (tasks.isEmpty) return const _OnboardingEmpty();
+            final active = [
+              for (final task in tasks)
+                if (task.isActiveOn(date)) task,
+            ];
+            if (active.isEmpty) {
+              return const Center(
+                child: Text(
+                  'Nothing scheduled for today.\n'
+                  'Your tasks have ended, start later, or are paused — '
+                  'see the Tasks tab.',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            }
+            // Ticked tasks sink below the pending ones so the focus stays on
+            // what's left; a banner celebrates when everything is done.
+            final logs = {
+              for (final task in active)
+                task.id: ref.watch(todayLogProvider(task.id)),
+            };
+            bool done(Task task) => logs[task.id]?.value?.completed ?? false;
+            final pending = [
+              for (final task in active)
+                if (!done(task)) task,
+            ];
+            final completed = [
+              for (final task in active)
+                if (done(task)) task,
+            ];
+            final allDone =
+                pending.isEmpty && logs.values.every((log) => log.hasValue);
 
-          final completedSection = <Widget>[
-            if (completed.isNotEmpty)
-              _CompletedHeader(
-                count: completed.length,
-                expanded: _showCompleted,
-                onToggle: () =>
-                    setState(() => _showCompleted = !_showCompleted),
-              ),
-            if (_showCompleted)
-              for (final task in completed)
-                _TodayCard(task: task, dateKey: dateKey),
-          ];
+            final completedSection = <Widget>[
+              if (completed.isNotEmpty)
+                _CompletedHeader(
+                  count: completed.length,
+                  expanded: _showCompleted,
+                  onToggle: () =>
+                      setState(() => _showCompleted = !_showCompleted),
+                ),
+              if (_showCompleted)
+                for (final task in completed)
+                  _TodayCard(task: task, dateKey: dateKey),
+            ];
 
-          if (allDone) {
-            // Everything ticked: celebrate front and centre; the completed
-            // cards stay tucked behind the toggle.
-            if (!_showCompleted) {
-              return Column(
+            if (allDone) {
+              // Everything ticked: celebrate front and centre; the completed
+              // cards stay tucked behind the toggle.
+              if (!_showCompleted) {
+                return Column(
+                  children: [
+                    const _DailyQuoteCard(),
+                    const Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(child: _AllDoneBanner()),
+                      ),
+                    ),
+                    ...completedSection,
+                    const SizedBox(height: 8),
+                  ],
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.all(8),
                 children: [
                   const _DailyQuoteCard(),
-                  const Expanded(
-                    child: Center(
-                      child: SingleChildScrollView(child: _AllDoneBanner()),
-                    ),
-                  ),
+                  const _AllDoneBanner(),
                   ...completedSection,
-                  const SizedBox(height: 8),
                 ],
               );
             }
+
             return ListView(
               padding: const EdgeInsets.all(8),
               children: [
                 const _DailyQuoteCard(),
-                const _AllDoneBanner(),
+                for (final task in pending)
+                  _TodayCard(task: task, dateKey: dateKey),
                 ...completedSection,
               ],
             );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(8),
-            children: [
-              const _DailyQuoteCard(),
-              for (final task in pending)
-                _TodayCard(task: task, dateKey: dateKey),
-              ...completedSection,
-            ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ErrorRetry(
-          message: 'Could not load your tasks.',
-          error: error,
-          onRetry: () => ref.invalidate(tasksProvider),
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => ErrorRetry(
+            message: 'Could not load your tasks.',
+            error: error,
+            onRetry: () => ref.invalidate(tasksProvider),
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -164,12 +171,17 @@ class _OnboardingEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.flag_outlined,
-                size: 48, color: theme.colorScheme.primary),
+            Icon(
+              Icons.flag_outlined,
+              size: 48,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(height: 16),
-            Text('Build a habit in three steps',
-                style: theme.textTheme.titleLarge,
-                textAlign: TextAlign.center),
+            Text(
+              'Build a habit in three steps',
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             for (final step in const [
               '1.  Add a task and choose how many days it should run.',
@@ -178,16 +190,17 @@ class _OnboardingEmpty extends StatelessWidget {
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(step,
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center),
+                child: Text(
+                  step,
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
               ),
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const Key('onboarding-add-task'),
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                    builder: (_) => const AddTaskScreen()),
+                MaterialPageRoute<void>(builder: (_) => const AddTaskScreen()),
               ),
               icon: const Icon(Icons.add),
               label: const Text('Add your first task'),
@@ -215,8 +228,9 @@ class _DailyQuoteCard extends ConsumerWidget {
         children: [
           Text(
             '“${quote.text}”',
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontStyle: FontStyle.italic),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontStyle: FontStyle.italic,
+            ),
           ),
           if (quote.author.isNotEmpty)
             Padding(
@@ -224,8 +238,9 @@ class _DailyQuoteCard extends ConsumerWidget {
               child: Text(
                 '— ${quote.author}',
                 textAlign: TextAlign.right,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
         ],
@@ -352,7 +367,8 @@ class _TodayCard extends ConsumerWidget {
         error: (error, _) => ListTile(
           title: Text(task.title),
           subtitle: Text(
-              'Could not load today\'s entry. ${friendlyError(error)}'),
+            'Could not load today\'s entry. ${friendlyError(error)}',
+          ),
           trailing: IconButton(
             key: ValueKey('retry-log-${task.id}'),
             icon: const Icon(Icons.refresh),
@@ -384,39 +400,94 @@ class _TodayEntry extends ConsumerStatefulWidget {
 class _TodayEntryState extends ConsumerState<_TodayEntry> {
   late bool _completed = widget.log?.completed ?? false;
   late int _count = widget.log?.count ?? (_completed ? 1 : 0);
-  late final TextEditingController _remark =
-      TextEditingController(text: widget.log?.remark ?? '');
+  late final TextEditingController _remark = TextEditingController(
+    text: widget.log?.remark ?? '',
+  );
   late String _savedRemark = widget.log?.remark ?? '';
+
+  /// Taps whose write has not finished; while any are in flight the local
+  /// optimistic state wins over whatever the (older) provider data says.
+  int _pendingWrites = 0;
+  Timer? _remarkDebounce;
+
+  // Captured while mounted: a remark typed just before the card unmounts
+  // (ticking collapses it, switching tabs) is still flushed in dispose(),
+  // where `ref` can no longer be used.
+  late ProviderContainer _container;
+  DailyLogRepository? _repo;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _container = ProviderScope.containerOf(context);
+  }
+
+  @override
+  void didUpdateWidget(_TodayEntry old) {
+    super.didUpdateWidget(old);
+    final log = widget.log;
+    if (log == old.log || _pendingWrites > 0) return;
+    // External change (notification action, another device, a refresh):
+    // show it rather than the state copied at init.
+    _completed = log?.completed ?? false;
+    _count = log?.count ?? (_completed ? 1 : 0);
+    final incoming = log?.remark ?? '';
+    // Only adopt a new remark if the user has no unsaved edits in the field.
+    if (_remark.text.trim() == _savedRemark && incoming != _savedRemark) {
+      _remark.text = incoming;
+      _savedRemark = incoming;
+    }
+  }
 
   @override
   void dispose() {
+    _remarkDebounce?.cancel();
+    final text = _remark.text.trim();
+    final repo = _repo;
+    if (repo != null && text != _savedRemark) {
+      final taskId = widget.task.id;
+      final container = _container;
+      repo
+          .setRemark(taskId, widget.dateKey, text)
+          .then((_) {
+            container.invalidate(todayLogProvider(taskId));
+            container.invalidate(taskLogsProvider(taskId));
+          })
+          .catchError((Object e) => debugPrint('remark flush failed: $e'));
+    }
     _remark.dispose();
     super.dispose();
   }
 
   int get _dayNumber =>
-      fromDateKey(widget.dateKey)
-          .difference(fromDateKey(widget.task.startDate))
-          .inDays +
+      fromDateKey(
+        widget.dateKey,
+      ).difference(fromDateKey(widget.task.startDate)).inDays +
       1;
 
   Future<void> _toggle(bool value) async {
     setState(() => _completed = value);
     final repo = ref.read(dailyLogRepositoryProvider);
     if (repo == null) return;
+    // Ticking collapses this card: write any half-typed note first.
+    unawaited(_saveRemark());
+    _pendingWrites++;
     try {
-      await repo.setCompleted(widget.task.id, widget.dateKey,
-          completed: value);
+      await repo.setCompleted(widget.task.id, widget.dateKey, completed: value);
       ref.invalidate(todayLogProvider(widget.task.id));
       ref.invalidate(taskLogsProvider(widget.task.id));
       if (value && mounted) {
         final quote = encouragementQuote();
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
-          ..showSnackBar(SnackBar(
-            content: Text('✓ ${quote.text}'
-                '${quote.author.isEmpty ? '' : ' — ${quote.author}'}'),
-          ));
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '✓ ${quote.text}'
+                '${quote.author.isEmpty ? '' : ' — ${quote.author}'}',
+              ),
+            ),
+          );
       }
     } catch (_) {
       if (!mounted) return;
@@ -424,6 +495,8 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not save. Try again.')),
       );
+    } finally {
+      _pendingWrites--;
     }
   }
 
@@ -442,9 +515,16 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
     });
     final repo = ref.read(dailyLogRepositoryProvider);
     if (repo == null) return;
+    unawaited(_saveRemark());
+    _pendingWrites++;
     try {
-      await repo.addTick(widget.task.id, widget.dateKey,
-          target: target, max: max, delta: delta);
+      await repo.addTick(
+        widget.task.id,
+        widget.dateKey,
+        target: target,
+        max: max,
+        delta: delta,
+      );
       ref.invalidate(todayLogProvider(widget.task.id));
       ref.invalidate(taskLogsProvider(widget.task.id));
       if (delta > 0 && mounted) _showEncouragement();
@@ -457,6 +537,8 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not save. Try again.')),
       );
+    } finally {
+      _pendingWrites--;
     }
   }
 
@@ -464,13 +546,18 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
     final quote = encouragementQuote();
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text('✓ ${quote.text}'
-            '${quote.author.isEmpty ? '' : ' — ${quote.author}'}'),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '✓ ${quote.text}'
+            '${quote.author.isEmpty ? '' : ' — ${quote.author}'}',
+          ),
+        ),
+      );
   }
 
   Future<void> _saveRemark() async {
+    _remarkDebounce?.cancel();
     final text = _remark.text.trim();
     if (text == _savedRemark) return;
     final repo = ref.read(dailyLogRepositoryProvider);
@@ -536,6 +623,7 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
 
   @override
   Widget build(BuildContext context) {
+    _repo = ref.read(dailyLogRepositoryProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -565,6 +653,13 @@ class _TodayEntryState extends ConsumerState<_TodayEntry> {
                 border: UnderlineInputBorder(),
               ),
               textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                _remarkDebounce?.cancel();
+                _remarkDebounce = Timer(
+                  const Duration(milliseconds: 700),
+                  _saveRemark,
+                );
+              },
               onSubmitted: (_) => _saveRemark(),
             ),
           ),

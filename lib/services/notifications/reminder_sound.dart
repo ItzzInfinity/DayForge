@@ -26,7 +26,8 @@ class ReminderSound {
   final String? description;
 
   /// Flutter asset path used by Linux notifications.
-  String? get assetPath => resource == null ? null : 'assets/sounds/$resource.ogg';
+  String? get assetPath =>
+      resource == null ? null : 'assets/sounds/$resource.ogg';
 
   static const systemDefault = ReminderSound(
     id: 'default',
@@ -78,15 +79,7 @@ class ReminderSound {
   );
 
   /// Offered in Settings, in this order.
-  static const all = [
-    systemDefault,
-    chime,
-    beep,
-    bell,
-    alarm,
-    buzz,
-    silent,
-  ];
+  static const all = [systemDefault, chime, beep, bell, alarm, buzz, silent];
 
   /// Default for users who never touched the setting: the alarm tone, since
   /// reminders exist to be noticed.
@@ -129,9 +122,8 @@ class ReminderSoundChoice {
 
   bool get isSilent => sound.id == ReminderSound.silent.id;
 
-  String get label => usesDeviceSound
-      ? (deviceLabel ?? 'Sound from this device')
-      : sound.label;
+  String get label =>
+      usesDeviceSound ? (deviceLabel ?? 'Sound from this device') : sound.label;
 
   /// Android notification channels are immutable once created, so a changed
   /// sound needs a *new* channel id. This key identifies the (sound, volume)
@@ -148,13 +140,12 @@ class ReminderSoundChoice {
     String? Function()? deviceUri,
     String? Function()? deviceLabel,
     bool? alarmVolume,
-  }) =>
-      ReminderSoundChoice(
-        sound: sound ?? this.sound,
-        deviceUri: deviceUri != null ? deviceUri() : this.deviceUri,
-        deviceLabel: deviceLabel != null ? deviceLabel() : this.deviceLabel,
-        alarmVolume: alarmVolume ?? this.alarmVolume,
-      );
+  }) => ReminderSoundChoice(
+    sound: sound ?? this.sound,
+    deviceUri: deviceUri != null ? deviceUri() : this.deviceUri,
+    deviceLabel: deviceLabel != null ? deviceLabel() : this.deviceLabel,
+    alarmVolume: alarmVolume ?? this.alarmVolume,
+  );
 }
 
 /// FNV-1a — String.hashCode is not stable across runs, and this value ends up

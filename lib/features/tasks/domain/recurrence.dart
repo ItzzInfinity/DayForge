@@ -1,5 +1,4 @@
-import '../../../services/notifications/reminder_scheduler.dart'
-    show parseHhMm;
+import '../../../services/notifications/reminder_scheduler.dart' show parseHhMm;
 
 /// How often a task asks for attention within a day.
 enum RecurrenceKind {
@@ -15,23 +14,23 @@ enum RecurrenceKind {
 /// before intraday support carry no field at all and read back as [daily].
 class Recurrence {
   const Recurrence.daily()
-      : kind = RecurrenceKind.daily,
-        startTime = '08:00',
-        endTime = '20:00',
-        intervalMinutes = 60,
-        _targetPerDay = null;
+    : kind = RecurrenceKind.daily,
+      startTime = '08:00',
+      endTime = '20:00',
+      intervalMinutes = 60,
+      _targetPerDay = null;
 
   const Recurrence.intraday({
     required this.startTime,
     required this.endTime,
     required this.intervalMinutes,
     int? targetPerDay,
-  })  : kind = RecurrenceKind.intraday,
-        // The field is private but the named parameter cannot be, so an
-        // initializing formal is not an option here.
-        // ignore: prefer_initializing_formals
-        _targetPerDay = targetPerDay,
-        assert(intervalMinutes >= 1, 'interval must be at least a minute');
+  }) : kind = RecurrenceKind.intraday,
+       // The field is private but the named parameter cannot be, so an
+       // initializing formal is not an option here.
+       // ignore: prefer_initializing_formals
+       _targetPerDay = targetPerDay,
+       assert(intervalMinutes >= 1, 'interval must be at least a minute');
 
   final RecurrenceKind kind;
 
@@ -74,13 +73,28 @@ class Recurrence {
     required int windowMinutes,
     required int occurrences,
   }) {
-    if (occurrences <= 1 || windowMinutes <= 0) return windowMinutes + 1;
+    // A reversed or empty window has no valid gap; 1 keeps the result legal
+    // (callers report the window itself as the error).
+    if (windowMinutes <= 0) return 1;
+    if (occurrences <= 1) return windowMinutes + 1;
     var step = windowMinutes ~/ (occurrences - 1);
     if (step < 1) step = 1;
     while (step < windowMinutes && windowMinutes ~/ step + 1 > occurrences) {
       step++;
     }
     return step;
+  }
+
+  /// Why a window of [windowMinutes] cannot be saved, or null when it can.
+  /// Overnight windows (20:00 → 08:00) are not supported: a day's reminders
+  /// all belong to one calendar day. [occurrences], when the user asked for
+  /// a count, must also fit at one-minute resolution.
+  static String? windowProblem({required int windowMinutes, int? occurrences}) {
+    if (windowMinutes <= 0) return 'The end time must be after the start time.';
+    if (occurrences != null && occurrences > windowMinutes + 1) {
+      return 'This window is too short for $occurrences reminders.';
+    }
+    return null;
   }
 
   /// Minutes-since-midnight of every reminder in the window, first to last.
@@ -97,9 +111,11 @@ class Recurrence {
     final last = end.hour * 60 + end.minute;
     if (last <= first) return [first];
     final minutes = <int>[];
-    for (var m = first;
-        m <= last && minutes.length < maxOccurrencesPerDay;
-        m += intervalMinutes) {
+    for (
+      var m = first;
+      m <= last && minutes.length < maxOccurrencesPerDay;
+      m += intervalMinutes
+    ) {
       minutes.add(m);
     }
     return minutes;
@@ -167,7 +183,7 @@ class Recurrence {
     final goal = targetPerDay == occurrencesPerDay
         ? '$occurrencesPerDay× a day'
         : '$targetPerDay of $occurrencesPerDay a day'
-            '${usesMajorityRule ? ' (over half)' : ''}';
+              '${usesMajorityRule ? ' (over half)' : ''}';
     return 'Every $every, $startTime–$endTime · $goal';
   }
 }

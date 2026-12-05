@@ -20,12 +20,11 @@ class Task {
     this.status = TaskStatus.active,
     required this.createdAt,
     required this.updatedAt,
-  })  :
-        // The field is private but the named parameter cannot be, so an
-        // initializing formal is not an option here.
-        // ignore: prefer_initializing_formals
-        _targetDays = targetDays,
-        assert(durationDays >= 1, 'durationDays must be at least 1');
+  }) : // The field is private but the named parameter cannot be, so an
+       // initializing formal is not an option here.
+       // ignore: prefer_initializing_formals
+       _targetDays = targetDays,
+       assert(durationDays >= 1, 'durationDays must be at least 1');
 
   final String id;
   final String title;
@@ -88,19 +87,19 @@ class Task {
       status == TaskStatus.active && coversDate(date);
 
   Map<String, dynamic> toMap() => {
-        'title': title,
-        'description': description,
-        'categories': categories,
-        'startDate': startDate,
-        'durationDays': durationDays,
-        'reminderTime': reminderTime,
-        'recurrence': recurrence.toMap(),
-        'completionMode': completionMode.name,
-        'targetDays': _targetDays,
-        'status': status.name,
-        'createdAt': createdAt,
-        'updatedAt': updatedAt,
-      };
+    'title': title,
+    'description': description,
+    'categories': categories,
+    'startDate': startDate,
+    'durationDays': durationDays,
+    'reminderTime': reminderTime,
+    'recurrence': recurrence.toMap(),
+    'completionMode': completionMode.name,
+    'targetDays': _targetDays,
+    'status': status.name,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+  };
 
   factory Task.fromMap(String id, Map<String, dynamic> map) {
     // Docs written before multi-category support hold a single `category`
@@ -111,7 +110,7 @@ class Task {
       title: map['title'] as String? ?? '',
       description: map['description'] as String?,
       categories: switch (map['categories']) {
-        final List list => [for (final c in list) c as String],
+        final List<dynamic> list => [for (final c in list) c as String],
         _ => [if (legacy != null && legacy.isNotEmpty) legacy],
       },
       startDate: map['startDate'] as String,
@@ -121,12 +120,11 @@ class Task {
         (map['recurrence'] as Map?)?.cast<String, dynamic>(),
       ),
       // Tasks created before rollover shipped keep their fixed window.
-      completionMode: CompletionMode.values
-              .asNameMap()[map['completionMode'] as String?] ??
+      completionMode:
+          CompletionMode.values.asNameMap()[map['completionMode'] as String?] ??
           CompletionMode.fixedWindow,
       targetDays: map['targetDays'] as int?,
-      status: TaskStatus.values.asNameMap()[map['status']] ??
-          TaskStatus.active,
+      status: TaskStatus.values.asNameMap()[map['status']] ?? TaskStatus.active,
       createdAt: map['createdAt'] as DateTime,
       updatedAt: map['updatedAt'] as DateTime,
     );

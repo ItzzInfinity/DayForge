@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,6 +12,8 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/utils/date_utils.dart';
+import '../../features/daily/data/completion_recorder.dart';
+import '../../features/daily/domain/completion_event.dart';
 import '../../features/tasks/domain/task.dart';
 import '../../firebase_options.dart';
 import 'reminder_scheduler.dart';
@@ -21,6 +24,10 @@ import 'reminder_scheduler.dart';
 /// writes today's daily log straight to Firestore via the native SDK.
 @pragma('vm:entry-point')
 Future<void> notificationActionBackground(NotificationResponse response) async {
+  // Every branch below calls into platform channels, which a freshly spawned
+  // background isolate has not set up yet.
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
   final payload = decodeReminderPayload(response.payload);
   if (payload == null) return;
   if (response.actionId == snoozeActionId) {
@@ -29,16 +36,23 @@ Future<void> notificationActionBackground(NotificationResponse response) async {
       id: snoozeNotificationId(response.id ?? 0),
       title: payload.title,
       body: payload.body,
-      scheduledDate: tz.TZDateTime.now(tz.UTC)
-          .add(Duration(minutes: payload.minutes)),
-      notificationDetails:
-          LocalReminderScheduler.reminderDetails(payload.minutes,
-              sound: payload.sound),
+      scheduledDate: tz.TZDateTime.now(
+        tz.UTC,
+      ).add(Duration(minutes: payload.minutes)),
+      notificationDetails: LocalReminderScheduler.reminderDetails(
+        payload.minutes,
+        sound: payload.sound,
+      ),
       payload: response.payload,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   } else if (response.actionId == markDoneActionId) {
-    await markCompletedFromBackground(payload.taskId, target: payload.target);
+    await markCompletedFromBackground(
+      payload.taskId,
+      target: payload.target,
+      maxPerDay: payload.maxPerDay,
+      isIntraday: payload.isIntraday,
+    );
   }
 }
 
@@ -46,12 +60,20 @@ Future<void> notificationActionBackground(NotificationResponse response) async {
 /// same merge-safe document the Today screen writes, so nothing clobbers.
 /// The signed-in user comes from the native Firebase SDK, which persists
 /// sessions across processes; offline taps queue via Firestore persistence.
-Future<void> markCompletedFromBackground(String taskId,
-    {int target = 1}) async {
+Future<void> markCompletedFromBackground(
+  String taskId, {
+  int target = 1,
+  int? maxPerDay,
+  bool isIntraday = false,
+  CompletionSource source = CompletionSource.notificationBg,
+}) async {
+  // Stamped first: the tap time must not depend on how long auth takes.
+  final now = DateTime.now();
   try {
     WidgetsFlutterBinding.ensureInitialized();
     await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform);
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     // A freshly spawned background isolate has no auth state yet: the native
     // SDK restores the persisted session asynchronously, so currentUser is
     // null for a moment right after initializeApp. Reading it immediately
@@ -59,7 +81,8 @@ Future<void> markCompletedFromBackground(String taskId,
     // first hydrated auth state (bounded, so a genuinely signed-out user
     // still returns promptly).
     final auth = FirebaseAuth.instance;
-    final user = auth.currentUser ??
+    final user =
+        auth.currentUser ??
         await auth
             .authStateChanges()
             .firstWhere((u) => u != null)
@@ -69,30 +92,50 @@ Future<void> markCompletedFromBackground(String taskId,
       debugPrint('reminders: mark-done skipped, no signed-in user');
       return;
     }
-    final now = DateTime.now();
     final dateKey = toDateKey(now);
-    final doc = FirebaseFirestore.instance
-        .doc('users/$uid/tasks/$taskId/daily_logs/$dateKey');
-    // Intraday tasks (target > 1) count taps; the day completes on the last
-    // one. The payload carries the target, so this isolate never has to read
-    // the task document.
-    var count = 1;
-    if (target > 1) {
-      final existing = (await doc.get()).data();
-      final previous = (existing?['count'] as int?) ??
-          (((existing?['completed'] as bool?) ?? false) ? 1 : 0);
-      count = (previous + 1).clamp(0, target);
-    }
+    final firestore = FirebaseFirestore.instance;
+    final doc = firestore.doc('users/$uid/tasks/$taskId/daily_logs/$dateKey');
+    final existing = (await doc.get()).data();
+    final previous =
+        (existing?['count'] as int?) ??
+        (((existing?['completed'] as bool?) ?? false) ? 1 : 0);
+    // Intraday tasks count taps up to what the day can hold (which, under
+    // the majority rule, is more than the target); a daily task is just done.
+    final intraday = isIntraday || target > 1;
+    final ceiling = (maxPerDay == null || maxPerDay < target)
+        ? target
+        : maxPerDay;
+    final count = intraday ? (previous + 1).clamp(0, ceiling) : 1;
     final completed = count >= target;
     await doc.set({
       'date': dateKey,
       'count': count,
       'completed': completed,
-      'completedAt': completed ? now.toUtc() : null,
+      // Never overwrite the moment the day was first completed.
+      if (completed && existing?['completedAt'] == null)
+        'completedAt': now.toUtc(),
       'updatedAt': now.toUtc(),
     }, SetOptions(merge: true));
-    debugPrint('reminders: recorded $taskId $count/$target for $dateKey '
-        '(background)');
+    final event = CompletionRecorder.build(
+      taskId: taskId,
+      dateKey: dateKey,
+      action: intraday ? CompletionAction.tick : CompletionAction.complete,
+      source: source,
+      tappedAt: now,
+      countAfter: count,
+      completedAfter: completed,
+    );
+    try {
+      await firestore
+          .doc('users/$uid/completion_events/${event.id}')
+          .set(event.toMap());
+    } catch (e) {
+      debugPrint('reminders: completion event not recorded: $e');
+    }
+    debugPrint(
+      'reminders: recorded $taskId $count/$target for $dateKey '
+      '(background)',
+    );
   } catch (e) {
     debugPrint('reminders: background mark-done failed: $e');
   }
@@ -130,8 +173,7 @@ class LocalReminderScheduler implements ReminderScheduler {
     await _plugin.initialize(
       settings: settings,
       onDidReceiveNotificationResponse: _onResponse,
-      onDidReceiveBackgroundNotificationResponse:
-          notificationActionBackground,
+      onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
     );
     _initialized = true;
   }
@@ -156,16 +198,22 @@ class LocalReminderScheduler implements ReminderScheduler {
       if (handler != null) {
         await handler(payload.taskId);
       } else if (Platform.isAndroid) {
-        await markCompletedFromBackground(payload.taskId,
-            target: payload.target);
+        await markCompletedFromBackground(
+          payload.taskId,
+          target: payload.target,
+          maxPerDay: payload.maxPerDay,
+          isIntraday: payload.isIntraday,
+        );
       }
       return;
     }
 
     if (response.actionId != snoozeActionId) return;
     final id = snoozeNotificationId(response.id ?? 0);
-    debugPrint('reminders: snoozing id ${response.id} for '
-        '${payload.minutes} min');
+    debugPrint(
+      'reminders: snoozing id ${response.id} for '
+      '${payload.minutes} min',
+    );
     if (Platform.isLinux) {
       // No OS scheduling on Linux — an in-app timer re-shows it.
       _linuxTimers[id]?.cancel();
@@ -174,8 +222,10 @@ class LocalReminderScheduler implements ReminderScheduler {
           id: id,
           title: payload.title,
           body: payload.body,
-          notificationDetails:
-              reminderDetails(payload.minutes, sound: payload.sound),
+          notificationDetails: reminderDetails(
+            payload.minutes,
+            sound: payload.sound,
+          ),
           payload: response.payload,
         );
       });
@@ -184,10 +234,13 @@ class LocalReminderScheduler implements ReminderScheduler {
         id: id,
         title: payload.title,
         body: payload.body,
-        scheduledDate: tz.TZDateTime.now(tz.UTC)
-            .add(Duration(minutes: payload.minutes)),
-        notificationDetails:
-            reminderDetails(payload.minutes, sound: payload.sound),
+        scheduledDate: tz.TZDateTime.now(
+          tz.UTC,
+        ).add(Duration(minutes: payload.minutes)),
+        notificationDetails: reminderDetails(
+          payload.minutes,
+          sound: payload.sound,
+        ),
         payload: response.payload,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
@@ -199,8 +252,10 @@ class LocalReminderScheduler implements ReminderScheduler {
     if (kIsWeb) return false;
     await _init();
     if (Platform.isAndroid) {
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       return await android?.requestNotificationsPermission() ?? false;
     }
     return true; // Windows/Linux have no runtime notification permission.
@@ -212,7 +267,9 @@ class LocalReminderScheduler implements ReminderScheduler {
       return UriAndroidNotificationSound(choice.deviceUri!);
     }
     final resource = choice.sound.resource;
-    return resource == null ? null : RawResourceAndroidNotificationSound(resource);
+    return resource == null
+        ? null
+        : RawResourceAndroidNotificationSound(resource);
   }
 
   /// Linux plays the bundled asset directly; a device URI is Android-only, so
@@ -246,52 +303,48 @@ class LocalReminderScheduler implements ReminderScheduler {
   static NotificationDetails reminderDetails(
     int snoozeMinutes, {
     ReminderSoundChoice sound = const ReminderSoundChoice(),
-  }) =>
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          sound.channelKey,
-          'Daily reminders (${sound.label})',
-          channelDescription: 'Reminds you to tick your daily tasks',
-          importance: Importance.high,
-          priority: Priority.high,
-          ongoing: true,
-          autoCancel: false,
-          playSound: !sound.isSilent,
-          sound: _androidSound(sound),
-          audioAttributesUsage: sound.alarmVolume
-              ? AudioAttributesUsage.alarm
-              : AudioAttributesUsage.notification,
-          actions: [
-            AndroidNotificationAction(
-              markDoneActionId,
-              'Mark completed',
-              showsUserInterface: false,
-              cancelNotification: true,
-            ),
-            AndroidNotificationAction(
-              snoozeActionId,
-              'Snooze $snoozeMinutes min',
-              showsUserInterface: false,
-              cancelNotification: true,
-            ),
-          ],
+  }) => NotificationDetails(
+    android: AndroidNotificationDetails(
+      sound.channelKey,
+      'Daily reminders (${sound.label})',
+      channelDescription: 'Reminds you to tick your daily tasks',
+      importance: Importance.high,
+      priority: Priority.high,
+      ongoing: true,
+      autoCancel: false,
+      playSound: !sound.isSilent,
+      sound: _androidSound(sound),
+      audioAttributesUsage: sound.alarmVolume
+          ? AudioAttributesUsage.alarm
+          : AudioAttributesUsage.notification,
+      actions: [
+        AndroidNotificationAction(
+          markDoneActionId,
+          'Mark completed',
+          showsUserInterface: false,
+          cancelNotification: true,
         ),
-        linux: LinuxNotificationDetails(
-          sound: _linuxSound(sound),
-          suppressSound: sound.isSilent,
-          actions: [
-            LinuxNotificationAction(
-              key: markDoneActionId,
-              label: 'Mark completed',
-            ),
-            LinuxNotificationAction(
-              key: snoozeActionId,
-              label: 'Snooze $snoozeMinutes min',
-            ),
-          ],
+        AndroidNotificationAction(
+          snoozeActionId,
+          'Snooze $snoozeMinutes min',
+          showsUserInterface: false,
+          cancelNotification: true,
         ),
-        windows: WindowsNotificationDetails(audio: _windowsAudio(sound)),
-      );
+      ],
+    ),
+    linux: LinuxNotificationDetails(
+      sound: _linuxSound(sound),
+      suppressSound: sound.isSilent,
+      actions: [
+        LinuxNotificationAction(key: markDoneActionId, label: 'Mark completed'),
+        LinuxNotificationAction(
+          key: snoozeActionId,
+          label: 'Snooze $snoozeMinutes min',
+        ),
+      ],
+    ),
+    windows: WindowsNotificationDetails(audio: _windowsAudio(sound)),
+  );
 
   /// Plain details for one-off notifications (test notification / sound
   /// preview): same channel and sound as a real reminder, without the
@@ -334,6 +387,20 @@ class LocalReminderScheduler implements ReminderScheduler {
     );
   }
 
+  /// Cancels every scheduled notification except the ids in [keep].
+  Future<void> _clearScheduled(Set<int> keep) async {
+    try {
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final request in pending) {
+        if (!keep.contains(request.id)) await _plugin.cancel(id: request.id);
+      }
+    } catch (_) {
+      // Platforms that cannot list pending requests (Linux/Windows) have no
+      // OS-held snoozes to protect; clear everything.
+      await _plugin.cancelAll();
+    }
+  }
+
   @override
   Future<void> sync(
     List<Task> tasks,
@@ -345,12 +412,26 @@ class LocalReminderScheduler implements ReminderScheduler {
     final sound = options.sound;
     await _init();
     // Small task counts: clearing and re-adding is the simplest way to stay
-    // correct across edits, archives, and expired tasks.
-    await _plugin.cancelAll();
-    for (final timer in _linuxTimers.values) {
+    // correct across edits, archives, and expired tasks. The one thing that
+    // must survive is a pending snooze: it is the user's own one-shot, and
+    // ticking an unrelated task must not wipe it. A snooze is kept while its
+    // task is still active and not yet done today.
+    final todayKey0 = toDateKey(now);
+    final keepSnoozeIds = <int>{
+      for (final task in tasks)
+        if (task.status == TaskStatus.active &&
+            task.endDate.compareTo(todayKey0) >= 0 &&
+            !options.completedToday.contains(task.id))
+          snoozeNotificationId(
+            stableNotificationId(task.id) * notificationSlotsPerTask,
+          ),
+    };
+    await _clearScheduled(keepSnoozeIds);
+    _linuxTimers.removeWhere((id, timer) {
+      if (keepSnoozeIds.contains(id)) return false;
       timer.cancel();
-    }
-    _linuxTimers.clear();
+      return true;
+    });
 
     final todayKey = toDateKey(now);
     for (final task in tasks) {
@@ -365,6 +446,8 @@ class LocalReminderScheduler implements ReminderScheduler {
         taskId: task.id,
         sound: sound,
         target: task.targetPerDay,
+        maxPerDay: task.maxPerDay,
+        isIntraday: task.recurrence.isIntraday,
       );
       // One reminder a day, or every slot of an intraday window. Either way
       // the same per-occurrence scheduling runs below.
@@ -375,8 +458,12 @@ class LocalReminderScheduler implements ReminderScheduler {
         // Windows burns a slot per day per occurrence, so it may run out
         // before the week is up; the next launch schedules the rest.
         if (slot >= notificationSlotsPerTask - 1) break;
-        final firstAt = nextReminderInstant(now, time.hour, time.minute,
-            doneToday: doneToday);
+        final firstAt = nextReminderInstant(
+          now,
+          time.hour,
+          time.minute,
+          doneToday: doneToday,
+        );
         // Ticked already, or the run ends before this slot comes round again.
         if (toDateKey(firstAt).compareTo(task.endDate) > 0) continue;
 
@@ -412,9 +499,16 @@ class LocalReminderScheduler implements ReminderScheduler {
             slot++;
           }
         } else if (Platform.isLinux) {
-          _scheduleLinuxTimer(task, time.hour, time.minute, baseId + slot,
-              snoozeMinutes, payload, sound,
-              doneToday: doneToday);
+          _scheduleLinuxTimer(
+            task,
+            time.hour,
+            time.minute,
+            baseId + slot,
+            snoozeMinutes,
+            payload,
+            sound,
+            doneToday: doneToday,
+          );
           slot++;
         }
       }
@@ -428,9 +522,16 @@ class LocalReminderScheduler implements ReminderScheduler {
 
   /// Linux has no OS-level scheduling; fire from an in-app timer while the
   /// app is running, then re-arm for the next day.
-  void _scheduleLinuxTimer(Task task, int hour, int minute, int id,
-      int snoozeMinutes, String payload, ReminderSoundChoice sound,
-      {bool doneToday = false}) {
+  void _scheduleLinuxTimer(
+    Task task,
+    int hour,
+    int minute,
+    int id,
+    int snoozeMinutes,
+    String payload,
+    ReminderSoundChoice sound, {
+    bool doneToday = false,
+  }) {
     final now = DateTime.now();
     final next = nextReminderInstant(now, hour, minute, doneToday: doneToday);
     if (toDateKey(next).compareTo(task.endDate) > 0) return;
@@ -448,7 +549,14 @@ class LocalReminderScheduler implements ReminderScheduler {
         debugPrint('reminders: show failed for "${task.title}": $e');
       } finally {
         _scheduleLinuxTimer(
-            task, hour, minute, id, snoozeMinutes, payload, sound);
+          task,
+          hour,
+          minute,
+          id,
+          snoozeMinutes,
+          payload,
+          sound,
+        );
       }
     });
   }

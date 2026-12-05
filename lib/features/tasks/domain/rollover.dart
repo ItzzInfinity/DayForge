@@ -36,6 +36,8 @@ int? rolloverDurationDays({
   final requiredEnd = addDaysToKey(todayKey, remaining - 1);
   if (requiredEnd.compareTo(task.endDate) <= 0) return null;
 
-  return fromDateKey(requiredEnd).difference(fromDateKey(task.startDate)).inDays +
+  return fromDateKey(
+        requiredEnd,
+      ).difference(fromDateKey(task.startDate)).inDays +
       1;
 }

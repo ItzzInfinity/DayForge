@@ -12,7 +12,7 @@ import '../domain/auth_repository.dart';
 /// native implementation; the session is persisted in SharedPreferences.
 class RestAuthRepository implements AuthRepository {
   RestAuthRepository({required this.apiKey, http.Client? client})
-      : _http = client ?? http.Client();
+    : _http = client ?? http.Client();
 
   final String apiKey;
   final http.Client _http;
@@ -61,8 +61,10 @@ class RestAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordReset(String email) async {
     final res = await _http.post(
-      Uri.parse('https://identitytoolkit.googleapis.com/v1/'
-          'accounts:sendOobCode?key=$apiKey'),
+      Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/'
+        'accounts:sendOobCode?key=$apiKey',
+      ),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'requestType': 'PASSWORD_RESET', 'email': email}),
     );
@@ -94,8 +96,7 @@ class RestAuthRepository implements AuthRepository {
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode != 200) {
-      final code =
-          (data['error'] as Map?)?['message'] as String? ?? 'UNKNOWN';
+      final code = (data['error'] as Map?)?['message'] as String? ?? 'UNKNOWN';
       throw AuthException(_friendlyMessage(code));
     }
     await _setSession(
@@ -144,7 +145,9 @@ class RestAuthRepository implements AuthRepository {
     _idToken = data['id_token'] as String?;
     _refreshToken = data['refresh_token'] as String? ?? _refreshToken;
     _expiry = DateTime.now().add(
-      Duration(seconds: int.parse(data['expires_in'] as String? ?? '3600') - 60),
+      Duration(
+        seconds: int.parse(data['expires_in'] as String? ?? '3600') - 60,
+      ),
     );
     return _idToken;
   }
@@ -167,8 +170,7 @@ class RestAuthRepository implements AuthRepository {
       'EMAIL_EXISTS' => 'An account already exists for that email.',
       'EMAIL_NOT_FOUND' ||
       'INVALID_PASSWORD' ||
-      'INVALID_LOGIN_CREDENTIALS' =>
-        'Email or password is incorrect.',
+      'INVALID_LOGIN_CREDENTIALS' => 'Email or password is incorrect.',
       'INVALID_EMAIL' => 'That email address is not valid.',
       'WEAK_PASSWORD' => 'Password is too weak (use at least 6 characters).',
       'USER_DISABLED' => 'This account has been disabled.',

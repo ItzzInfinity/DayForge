@@ -29,13 +29,13 @@ class DailyLog {
   final DateTime updatedAt;
 
   Map<String, dynamic> toMap() => {
-        'date': date,
-        'completed': completed,
-        'count': count,
-        'remark': remark,
-        'completedAt': completedAt,
-        'updatedAt': updatedAt,
-      };
+    'date': date,
+    'completed': completed,
+    'count': count,
+    'remark': remark,
+    'completedAt': completedAt,
+    'updatedAt': updatedAt,
+  };
 
   factory DailyLog.fromMap(String id, Map<String, dynamic> map) {
     return DailyLog(
@@ -43,11 +43,13 @@ class DailyLog {
       completed: map['completed'] as bool? ?? false,
       // Logs written before intraday tasks existed have no count: a ticked
       // day counts as one.
-      count: map['count'] as int? ??
+      count:
+          map['count'] as int? ??
           ((map['completed'] as bool? ?? false) ? 1 : 0),
       remark: map['remark'] as String? ?? '',
       completedAt: map['completedAt'] as DateTime?,
-      updatedAt: map['updatedAt'] as DateTime? ??
+      updatedAt:
+          map['updatedAt'] as DateTime? ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
     );
   }

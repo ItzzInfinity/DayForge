@@ -42,23 +42,26 @@ TaskProgress calculateProgress({
   if (task.startDate.compareTo(todayKey) > 0) {
     elapsedDays = 0;
   } else {
-    final windowEnd =
-        task.endDate.compareTo(todayKey) <= 0 ? task.endDate : todayKey;
-    elapsedDays = fromDateKey(windowEnd)
-            .difference(fromDateKey(task.startDate))
-            .inDays +
+    final windowEnd = task.endDate.compareTo(todayKey) <= 0
+        ? task.endDate
+        : todayKey;
+    elapsedDays =
+        fromDateKey(windowEnd).difference(fromDateKey(task.startDate)).inDays +
         1;
   }
 
   final completedDays = completedDates
-      .where((date) =>
-          date.compareTo(task.startDate) >= 0 &&
-          date.compareTo(todayKey) <= 0)
+      .where(
+        (date) =>
+            date.compareTo(task.startDate) >= 0 &&
+            date.compareTo(todayKey) <= 0,
+      )
       .length;
 
   var streak = 0;
-  var cursor =
-      completedDates.contains(todayKey) ? todayKey : addDaysToKey(todayKey, -1);
+  var cursor = completedDates.contains(todayKey)
+      ? todayKey
+      : addDaysToKey(todayKey, -1);
   while (completedDates.contains(cursor)) {
     streak++;
     cursor = addDaysToKey(cursor, -1);

@@ -24,15 +24,16 @@ class TaskDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(task.title)),
       body: ContentWidth(
-          child: logsAsync.when(
-        data: (logs) => _DetailBody(task: task, logs: logs, today: today),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ErrorRetry(
-          message: 'Could not load this task\'s history.',
-          error: error,
-          onRetry: () => ref.invalidate(taskLogsProvider(task.id)),
+        child: logsAsync.when(
+          data: (logs) => _DetailBody(task: task, logs: logs, today: today),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => ErrorRetry(
+            message: 'Could not load this task\'s history.',
+            error: error,
+            onRetry: () => ref.invalidate(taskLogsProvider(task.id)),
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -56,8 +57,7 @@ class _DetailBody extends StatelessWidget {
         if (log.completed) log.date,
     };
     final logsByDate = {for (final log in logs) log.date: log};
-    final progress =
-        calculateProgress(task: task, logs: logs, today: today);
+    final progress = calculateProgress(task: task, logs: logs, today: today);
     final percent = (progress.completionPercent * 100).round();
     final months = monthsInRange(task.startDate, task.endDate);
     final history = logs.reversed.toList();
@@ -80,8 +80,10 @@ class _DetailBody extends StatelessWidget {
             if (progress.currentStreak > 0) ...[
               Chip(
                 avatar: const Icon(Icons.local_fire_department, size: 18),
-                label: Text('${progress.currentStreak} day'
-                    '${progress.currentStreak == 1 ? '' : 's'}'),
+                label: Text(
+                  '${progress.currentStreak} day'
+                  '${progress.currentStreak == 1 ? '' : 's'}',
+                ),
                 visualDensity: VisualDensity.compact,
               ),
               const SizedBox(width: 8),
@@ -91,7 +93,7 @@ class _DetailBody extends StatelessWidget {
                 progress.elapsedDays == 0
                     ? 'Starts ${task.startDate}'
                     : '${progress.completedDays} of ${progress.elapsedDays} '
-                        'days done · $percent%',
+                          'days done · $percent%',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
@@ -203,16 +205,16 @@ class _DayCell extends StatelessWidget {
     final (background, foreground, border) = switch (status) {
       DayStatus.completed => (scheme.primary, scheme.onPrimary, null),
       DayStatus.missed => (
-          scheme.errorContainer,
-          scheme.onErrorContainer,
-          null
-        ),
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        null,
+      ),
       DayStatus.pending => (null, scheme.primary, scheme.primary),
       DayStatus.future => (
-          scheme.surfaceContainerHighest,
-          scheme.onSurfaceVariant,
-          null
-        ),
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+        null,
+      ),
       DayStatus.outOfRange => (null, scheme.outlineVariant, null),
     };
     return Padding(
@@ -223,19 +225,19 @@ class _DayCell extends StatelessWidget {
         onTap: status == DayStatus.outOfRange
             ? null
             : () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(dateKey),
-                    content: Text(switch ((status, log?.remark ?? '')) {
-                      (DayStatus.completed, '') => 'Completed.',
-                      (DayStatus.completed, final r) => 'Completed — $r',
-                      (DayStatus.missed, '') => 'Missed.',
-                      (DayStatus.missed, final r) => 'Missed — $r',
-                      (DayStatus.pending, _) => 'Today — not ticked yet.',
-                      _ => 'Scheduled.',
-                    }),
-                  ),
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(dateKey),
+                  content: Text(switch ((status, log?.remark ?? '')) {
+                    (DayStatus.completed, '') => 'Completed.',
+                    (DayStatus.completed, final r) => 'Completed — $r',
+                    (DayStatus.missed, '') => 'Missed.',
+                    (DayStatus.missed, final r) => 'Missed — $r',
+                    (DayStatus.pending, _) => 'Today — not ticked yet.',
+                    _ => 'Scheduled.',
+                  }),
                 ),
+              ),
         child: Ink(
           decoration: BoxDecoration(
             color: background,
@@ -249,11 +251,10 @@ class _DayCell extends StatelessWidget {
               child: Text(
                 '$day',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
-                      fontSize:
-                          (constraints.maxWidth * 0.4).clamp(12.0, 22.0),
-                    ),
+                  color: foreground,
+                  fontWeight: FontWeight.w500,
+                  fontSize: (constraints.maxWidth * 0.4).clamp(12.0, 22.0),
+                ),
               ),
             ),
           ),

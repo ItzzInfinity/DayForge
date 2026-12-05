@@ -49,9 +49,7 @@ class RestFirestoreGateway implements FirestoreGateway {
     if (res.statusCode == 404) return null;
     _check(res);
     final doc = jsonDecode(res.body) as Map<String, dynamic>;
-    return decodeFields(
-      (doc['fields'] as Map?)?.cast<String, dynamic>(),
-    );
+    return decodeFields((doc['fields'] as Map?)?.cast<String, dynamic>());
   }
 
   @override
@@ -63,9 +61,7 @@ class RestFirestoreGateway implements FirestoreGateway {
     var uri = Uri.parse('$_base/$path');
     if (merge) {
       uri = uri.replace(
-        queryParameters: {
-          'updateMask.fieldPaths': data.keys.toList(),
-        },
+        queryParameters: {'updateMask.fieldPaths': data.keys.toList()},
       );
     }
     final res = await _http.patch(
@@ -90,12 +86,9 @@ class RestFirestoreGateway implements FirestoreGateway {
     final records = <DocRecord>[];
     String? pageToken;
     do {
-      final uri = Uri.parse('$_base/$path').replace(
-        queryParameters: {
-          'pageSize': '300',
-          'pageToken': ?pageToken,
-        },
-      );
+      final uri = Uri.parse(
+        '$_base/$path',
+      ).replace(queryParameters: {'pageSize': '300', 'pageToken': ?pageToken});
       final res = await _http.get(uri, headers: await _headers());
       _check(res);
       final body = jsonDecode(res.body) as Map<String, dynamic>;
@@ -143,13 +136,13 @@ class RestFirestoreGateway implements FirestoreGateway {
   }
 
   static Object? _jsonFallback(Object? value) => switch (value) {
-        DateTime t => t.toIso8601String(),
-        (:final String id, :final Map<String, dynamic> data) => {
-            'id': id,
-            'data': data
-          },
-        _ => value.toString(),
-      };
+    DateTime t => t.toIso8601String(),
+    (:final String id, :final Map<String, dynamic> data) => {
+      'id': id,
+      'data': data,
+    },
+    _ => value.toString(),
+  };
 
   void _check(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;

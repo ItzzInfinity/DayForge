@@ -15,7 +15,11 @@ void main() {
 
   group('dayStatus', () {
     DayStatus statusOf(String key, {Set<String> done = const {}}) => dayStatus(
-        dateKey: key, task: task, completedDates: done, todayKey: '2026-07-13');
+      dateKey: key,
+      task: task,
+      completedDates: done,
+      todayKey: '2026-07-13',
+    );
 
     test('covers all branches', () {
       expect(statusOf('2026-07-09'), DayStatus.outOfRange); // before start
@@ -30,8 +34,9 @@ void main() {
 
   group('monthsInRange', () {
     test('single month', () {
-      expect(monthsInRange('2026-07-10', '2026-07-19'),
-          [(year: 2026, month: 7)]);
+      expect(monthsInRange('2026-07-10', '2026-07-19'), [
+        (year: 2026, month: 7),
+      ]);
     });
 
     test('spans months and a year boundary', () {

@@ -116,8 +116,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('If $email has an account, a reset link is on its '
-              'way. Check your spam folder too.'),
+          content: Text(
+            'If $email has an account, a reset link is on its '
+            'way. Check your spam folder too.',
+          ),
         ),
       );
     } on AuthException catch (e) {
@@ -131,8 +133,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -187,11 +190,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       // builds have no soft keyboard to offer one either.
                       suffixIcon: IconButton(
                         key: const Key('toggle-password-visibility'),
-                        icon: Icon(_showPassword
-                            ? Icons.visibility_off
-                            : Icons.visibility),
-                        tooltip:
-                            _showPassword ? 'Hide password' : 'Show password',
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                        tooltip: _showPassword
+                            ? 'Hide password'
+                            : 'Show password',
                         onPressed: () =>
                             setState(() => _showPassword = !_showPassword),
                       ),

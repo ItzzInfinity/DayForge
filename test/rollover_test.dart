@@ -13,19 +13,18 @@ Task buildTask({
   int? targetDays,
   String startDate = '2026-08-17',
   TaskStatus status = TaskStatus.active,
-}) =>
-    Task(
-      id: 't1',
-      title: 'Meditate',
-      startDate: startDate,
-      durationDays: durationDays,
-      completionMode: mode,
-      // Real tasks pin the goal at creation (TaskRepository.create does it).
-      targetDays: targetDays ?? durationDays,
-      status: status,
-      createdAt: DateTime.utc(2026, 8, 17),
-      updatedAt: DateTime.utc(2026, 8, 17),
-    );
+}) => Task(
+  id: 't1',
+  title: 'Meditate',
+  startDate: startDate,
+  durationDays: durationDays,
+  completionMode: mode,
+  // Real tasks pin the goal at creation (TaskRepository.create does it).
+  targetDays: targetDays ?? durationDays,
+  status: status,
+  createdAt: DateTime.utc(2026, 8, 17),
+  updatedAt: DateTime.utc(2026, 8, 17),
+);
 
 void main() {
   group('rolloverDurationDays', () {

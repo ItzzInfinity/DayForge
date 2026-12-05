@@ -15,9 +15,9 @@ class AddTaskFab extends StatelessWidget {
     return FloatingActionButton(
       heroTag: heroTag,
       tooltip: 'Add task',
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AddTaskScreen()),
-      ),
+      onPressed: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const AddTaskScreen())),
       child: const Icon(Icons.add),
     );
   }

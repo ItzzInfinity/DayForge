@@ -47,10 +47,15 @@ class TutorialOverlay extends StatelessWidget {
       target = box.localToGlobal(Offset.zero) & box.size;
     } else {
       target = Rect.fromCenter(
-          center: screen.center(Offset.zero), width: 48, height: 48);
+        center: screen.center(Offset.zero),
+        width: 48,
+        height: 48,
+      );
     }
-    final radius =
-        (target.longestSide / 2 + 28).clamp(40.0, screen.shortestSide / 3);
+    final radius = (target.longestSide / 2 + 28).clamp(
+      40.0,
+      screen.shortestSide / 3,
+    );
     final center = target.center;
     // Put the card in whichever half of the screen the circle is not in.
     final cardOnTop = center.dy > screen.height / 2;
@@ -83,14 +88,16 @@ class TutorialOverlay extends StatelessWidget {
               children: [
                 Text(
                   step.title,
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(color: Colors.white),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   step.body,
-                  style: theme.textTheme.bodyLarge
-                      ?.copyWith(color: Colors.white70),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: Colors.white70,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -98,14 +105,17 @@ class TutorialOverlay extends StatelessWidget {
                     TextButton(
                       key: const Key('tutorial-skip'),
                       onPressed: onSkip,
-                      child: const Text('Skip',
-                          style: TextStyle(color: Colors.white70)),
+                      child: const Text(
+                        'Skip',
+                        style: TextStyle(color: Colors.white70),
+                      ),
                     ),
                     const Spacer(),
                     Text(
                       '${stepIndex + 1} / $stepCount',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: Colors.white54),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: Colors.white54,
+                      ),
                     ),
                     const SizedBox(width: 16),
                     FilledButton(
@@ -140,7 +150,9 @@ class _SpotlightPainter extends CustomPainter {
       hole,
     );
     canvas.drawPath(
-        scrim, Paint()..color = Colors.black.withValues(alpha: 0.78));
+      scrim,
+      Paint()..color = Colors.black.withValues(alpha: 0.78),
+    );
     canvas.drawCircle(
       center,
       radius,

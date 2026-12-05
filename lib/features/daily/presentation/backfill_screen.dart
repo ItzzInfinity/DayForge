@@ -7,6 +7,7 @@ import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../tasks/domain/task.dart';
 import '../../tasks/providers.dart';
+import '../domain/completion_event.dart';
 import '../providers.dart';
 
 /// Settings → Advanced → Backfill task history.
@@ -33,7 +34,12 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
     final repo = ref.read(dailyLogRepositoryProvider);
     if (repo == null) return;
     try {
-      await repo.setCompleted(taskId, dateKey, completed: completed);
+      await repo.setCompleted(
+        taskId,
+        dateKey,
+        completed: completed,
+        source: CompletionSource.backfill,
+      );
       ref.invalidate(taskLogsProvider(taskId));
       ref.invalidate(todayLogProvider(taskId));
     } catch (_) {
@@ -57,17 +63,17 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
           data: (tasks) {
             final selectable = [
               for (final task in tasks)
-                if (task.status != TaskStatus.archived) task
+                if (task.status != TaskStatus.archived) task,
             ];
             if (selectable.isEmpty) {
               return const Center(
-                child: Text('No tasks to backfill yet.\n'
-                    'Add one from the Tasks tab first.'),
+                child: Text(
+                  'No tasks to backfill yet.\n'
+                  'Add one from the Tasks tab first.',
+                ),
               );
             }
-            final task = selectable
-                .where((t) => t.id == _taskId)
-                .firstOrNull;
+            final task = selectable.where((t) => t.id == _taskId).firstOrNull;
             return Column(
               children: [
                 Padding(
@@ -91,17 +97,17 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
                 ),
                 if (task == null)
                   const Expanded(
-                    child: Center(
-                      child: Text('Pick a task to see its days.'),
-                    ),
+                    child: Center(child: Text('Pick a task to see its days.')),
                   )
                 else
-                  Expanded(child: _DayList(
-                    task: task,
-                    today: today,
-                    overrides: _overrides,
-                    onChanged: (dateKey, v) => _setDay(task.id, dateKey, v),
-                  )),
+                  Expanded(
+                    child: _DayList(
+                      task: task,
+                      today: today,
+                      overrides: _overrides,
+                      onChanged: (dateKey, v) => _setDay(task.id, dateKey, v),
+                    ),
+                  ),
               ],
             );
           },
@@ -137,8 +143,10 @@ class _DayList extends ConsumerWidget {
       data: (logs) {
         if (task.startDate.compareTo(today) > 0) {
           return const Center(
-            child: Text('This task has not started yet — '
-                'there are no days to backfill.'),
+            child: Text(
+              'This task has not started yet — '
+              'there are no days to backfill.',
+            ),
           );
         }
         final completedDays = {
@@ -150,7 +158,7 @@ class _DayList extends ConsumerWidget {
         final last = task.endDate.compareTo(today) < 0 ? task.endDate : today;
         final dayCount =
             fromDateKey(last).difference(fromDateKey(task.startDate)).inDays +
-                1;
+            1;
         return ListView.builder(
           itemCount: dayCount,
           itemBuilder: (context, index) {

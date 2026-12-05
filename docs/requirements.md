@@ -31,7 +31,7 @@ cloud with no self-hosted component.
 - JSON import/restore (the export IS the backup; restore is manual for now).
 - FCM push — local notifications satisfy the reminder requirement without
   server-side components.
-- Snooze / quiet hours.
+- Quiet hours. (Snooze shipped.)
 - Google sign-in (email/password only).
 - Charts library (fl_chart) — progress bars + calendar grids cover the need.
 

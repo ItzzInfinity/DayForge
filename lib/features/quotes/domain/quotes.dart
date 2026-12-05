@@ -11,8 +11,7 @@ class Quote {
 }
 
 /// 1-based day of the year for [date] (1..366).
-int dayOfYear(DateTime date) =>
-    date.difference(DateTime(date.year)).inDays + 1;
+int dayOfYear(DateTime date) => date.difference(DateTime(date.year)).inDays + 1;
 
 /// Deterministic daily rotation over the bundled list: the same quote all
 /// day, a different one tomorrow. With 365+ bundled quotes a whole year

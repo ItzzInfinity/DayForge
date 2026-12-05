@@ -33,87 +33,92 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Progress')),
       floatingActionButton: const AddTaskFab(
-          key: Key('add-task-progress'), heroTag: 'fab-progress'),
+        key: Key('add-task-progress'),
+        heroTag: 'fab-progress',
+      ),
       body: ContentWidth(
-          child: tasksAsync.when(
-        data: (tasks) {
-          final tracked = [
-            for (final task in tasks)
-              if (task.status != TaskStatus.archived) task
-          ];
-          if (tracked.isEmpty) {
-            return const Center(
-              child: Text(
-                'No tasks to track yet.\nAdd one from the Tasks tab.',
-                textAlign: TextAlign.center,
+        child: tasksAsync.when(
+          data: (tasks) {
+            final tracked = [
+              for (final task in tasks)
+                if (task.status != TaskStatus.archived) task,
+            ];
+            if (tracked.isEmpty) {
+              return const Center(
+                child: Text(
+                  'No tasks to track yet.\nAdd one from the Tasks tab.',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            }
+            final categories = {
+              for (final task in tracked) ...task.categories,
+            }.toList()..sort();
+            final visible = [
+              for (final task in tracked)
+                if (_categoryFilter == null ||
+                    task.categories.contains(_categoryFilter))
+                  task,
+            ];
+            // Top third of the screen: the GitHub-style activity grid; the
+            // per-task cards scroll below it.
+            return LayoutBuilder(
+              builder: (context, constraints) => Column(
+                children: [
+                  if (categories.isNotEmpty)
+                    SizedBox(
+                      height: 48,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          for (final category in categories)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8, top: 8),
+                              child: FilterChip(
+                                key: Key('progress-cat-$category'),
+                                label: Text(category),
+                                selected: _categoryFilter == category,
+                                onSelected: (selected) => setState(
+                                  () => _categoryFilter = selected
+                                      ? category
+                                      : null,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  SizedBox(
+                    height: (constraints.maxHeight / 3).clamp(150.0, 280.0),
+                    child: _ActivityHeatmap(tasks: visible),
+                  ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? const Center(
+                            child: Text('No tasks in this category.'),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.all(8),
+                            children: [
+                              for (final task in visible)
+                                _ProgressCard(task: task),
+                            ],
+                          ),
+                  ),
+                ],
               ),
             );
-          }
-          final categories = {
-            for (final task in tracked) ...task.categories,
-          }.toList()
-            ..sort();
-          final visible = [
-            for (final task in tracked)
-              if (_categoryFilter == null ||
-                  task.categories.contains(_categoryFilter))
-                task
-          ];
-          // Top third of the screen: the GitHub-style activity grid; the
-          // per-task cards scroll below it.
-          return LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                if (categories.isNotEmpty)
-                  SizedBox(
-                    height: 48,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      children: [
-                        for (final category in categories)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8, top: 8),
-                            child: FilterChip(
-                              key: Key('progress-cat-$category'),
-                              label: Text(category),
-                              selected: _categoryFilter == category,
-                              onSelected: (selected) => setState(() =>
-                                  _categoryFilter =
-                                      selected ? category : null),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                SizedBox(
-                  height: (constraints.maxHeight / 3).clamp(150.0, 280.0),
-                  child: _ActivityHeatmap(tasks: visible),
-                ),
-                Expanded(
-                  child: visible.isEmpty
-                      ? const Center(
-                          child: Text('No tasks in this category.'))
-                      : ListView(
-                          padding: const EdgeInsets.all(8),
-                          children: [
-                            for (final task in visible)
-                              _ProgressCard(task: task),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ErrorRetry(
-          message: 'Could not load your tasks.',
-          error: error,
-          onRetry: () => ref.invalidate(tasksProvider),
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => ErrorRetry(
+            message: 'Could not load your tasks.',
+            error: error,
+            onRetry: () => ref.invalidate(tasksProvider),
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -129,12 +134,12 @@ class _ActivityHeatmap extends ConsumerWidget {
   static const _weekdayLabels = ['M', '', 'W', '', 'F', '', 'S'];
 
   Color _cellColor(ColorScheme scheme, int level) => switch (level) {
-        0 => scheme.surfaceContainerHighest,
-        1 => scheme.primary.withValues(alpha: 0.30),
-        2 => scheme.primary.withValues(alpha: 0.55),
-        3 => scheme.primary.withValues(alpha: 0.78),
-        _ => scheme.primary,
-      };
+    0 => scheme.surfaceContainerHighest,
+    1 => scheme.primary.withValues(alpha: 0.30),
+    2 => scheme.primary.withValues(alpha: 0.55),
+    3 => scheme.primary.withValues(alpha: 0.78),
+    _ => scheme.primary,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -145,8 +150,7 @@ class _ActivityHeatmap extends ConsumerWidget {
       for (final task in tasks)
         ref.watch(taskLogsProvider(task.id)).value ?? const [],
     ]);
-    final maxTicks =
-        counts.values.fold(0, (max, c) => c > max ? c : max);
+    final maxTicks = counts.values.fold(0, (max, c) => c > max ? c : max);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -171,10 +175,8 @@ class _ActivityHeatmap extends ConsumerWidget {
                   // needs to scroll.
                   const labelW = 16.0;
                   final gridW = math.max(0.0, constraints.maxWidth - labelW);
-                  final maxSlot =
-                      (constraints.maxHeight / 7).clamp(8.0, 36.0);
-                  final weekCount =
-                      (gridW / maxSlot).floor().clamp(8, 53);
+                  final maxSlot = (constraints.maxHeight / 7).clamp(8.0, 36.0);
+                  final weekCount = (gridW / maxSlot).floor().clamp(8, 53);
                   final slot = math.min(gridW / weekCount, maxSlot);
                   final cell = slot - 2;
                   final weeks = heatmapWeeks(today, weeks: weekCount);
@@ -222,9 +224,12 @@ class _ActivityHeatmap extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text('Less ',
-                    style: theme.textTheme.labelSmall
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  'Less ',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 for (final level in const [0, 1, 2, 3, 4])
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 1),
@@ -237,9 +242,12 @@ class _ActivityHeatmap extends ConsumerWidget {
                       ),
                     ),
                   ),
-                Text(' More',
-                    style: theme.textTheme.labelSmall
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  ' More',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ],
@@ -248,8 +256,14 @@ class _ActivityHeatmap extends ConsumerWidget {
     );
   }
 
-  Widget _heatCell(ColorScheme scheme, double size, String dateKey,
-      int ticks, int maxTicks, bool isToday) {
+  Widget _heatCell(
+    ColorScheme scheme,
+    double size,
+    String dateKey,
+    int ticks,
+    int maxTicks,
+    bool isToday,
+  ) {
     final level = heatLevel(ticks, maxTicks);
     return Tooltip(
       message: '$ticks done · $dateKey',
@@ -263,9 +277,7 @@ class _ActivityHeatmap extends ConsumerWidget {
         decoration: BoxDecoration(
           color: _cellColor(scheme, level),
           borderRadius: BorderRadius.circular(2),
-          border: isToday
-              ? Border.all(color: scheme.primary, width: 1)
-              : null,
+          border: isToday ? Border.all(color: scheme.primary, width: 1) : null,
         ),
       ),
     );
@@ -287,86 +299,94 @@ class _ProgressCard extends ConsumerWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TaskDetailScreen(task: task),
-          ),
+          MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(task: task)),
         ),
         child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: logsAsync.when(
-          data: (logs) {
-            final progress =
-                calculateProgress(task: task, logs: logs, today: today);
-            final percent = (progress.completionPercent * 100).round();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        task.title,
-                        style: Theme.of(context).textTheme.titleMedium,
+          padding: const EdgeInsets.all(16),
+          child: logsAsync.when(
+            data: (logs) {
+              final progress = calculateProgress(
+                task: task,
+                logs: logs,
+                today: today,
+              );
+              final percent = (progress.completionPercent * 100).round();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          task.title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                    ),
-                    if (progress.currentStreak > 0)
-                      Chip(
-                        key: ValueKey('streak-${task.id}'),
-                        avatar: const Icon(Icons.local_fire_department, size: 18),
-                        label: Text('${progress.currentStreak} day'
-                            '${progress.currentStreak == 1 ? '' : 's'}'),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
+                      if (progress.currentStreak > 0)
+                        Chip(
+                          key: ValueKey('streak-${task.id}'),
+                          avatar: const Icon(
+                            Icons.local_fire_department,
+                            size: 18,
+                          ),
+                          label: Text(
+                            '${progress.currentStreak} day'
+                            '${progress.currentStreak == 1 ? '' : 's'}',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${task.startDate} → ${task.endDate}'
+                    '${task.status == TaskStatus.completed ? ' · completed' : ''}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: progress.completionPercent,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    key: ValueKey('completion-${task.id}'),
+                    progress.elapsedDays == 0
+                        ? 'Starts ${task.startDate}'
+                        : '${progress.completedDays} of ${progress.elapsedDays} '
+                              'days done · $percent%',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              );
+            },
+            loading: () => const SizedBox(
+              height: 48,
+              child: Center(
+                child: SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${task.startDate} → ${task.endDate}'
-                  '${task.status == TaskStatus.completed ? ' · completed' : ''}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: progress.completionPercent,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  key: ValueKey('completion-${task.id}'),
-                  progress.elapsedDays == 0
-                      ? 'Starts ${task.startDate}'
-                      : '${progress.completedDays} of ${progress.elapsedDays} '
-                          'days done · $percent%',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            );
-          },
-          loading: () => const SizedBox(
-            height: 48,
-            child: Center(
-              child: SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
-          ),
-          error: (error, _) => Row(
-            children: [
-              Expanded(
-                child: Text('Could not load history. '
-                    '${friendlyError(error)}'),
-              ),
-              IconButton(
-                key: ValueKey('retry-logs-${task.id}'),
-                icon: const Icon(Icons.refresh),
-                tooltip: 'Retry',
-                onPressed: () => ref.invalidate(taskLogsProvider(task.id)),
-              ),
-            ],
-          ),
+            error: (error, _) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Could not load history. '
+                    '${friendlyError(error)}',
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('retry-logs-${task.id}'),
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Retry',
+                  onPressed: () => ref.invalidate(taskLogsProvider(task.id)),
+                ),
+              ],
+            ),
           ),
         ),
       ),

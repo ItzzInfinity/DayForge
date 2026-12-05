@@ -35,7 +35,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
                 (task.description?.toLowerCase().contains(query) ?? false)))
-          task
+          task,
     ];
   }
 
@@ -44,107 +44,115 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     final tasksAsync = ref.watch(tasksProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Tasks')),
-      floatingActionButton:
-          const AddTaskFab(key: Key('add-task'), heroTag: 'fab-tasks'),
+      floatingActionButton: const AddTaskFab(
+        key: Key('add-task'),
+        heroTag: 'fab-tasks',
+      ),
       body: ContentWidth(
-          child: tasksAsync.when(
-        data: (allTasks) {
-          // Archived tasks live in Settings → Archived tasks, never here.
-          final tasks = [
-            for (final task in allTasks)
-              if (task.status != TaskStatus.archived) task
-          ];
-          if (tasks.isEmpty) {
-            return const Center(
-              child: Text('No tasks yet.\nTap + to add your first one.',
-                  textAlign: TextAlign.center),
-            );
-          }
-          final categories = {
-            for (final t in tasks) ...t.categories,
-          }.toList()
-            ..sort();
-          final visible = _filtered(tasks);
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: TextField(
-                  key: const Key('task-search'),
-                  decoration: const InputDecoration(
-                    hintText: 'Search tasks…',
-                    prefixIcon: Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(),
+        child: tasksAsync.when(
+          data: (allTasks) {
+            // Archived tasks live in Settings → Archived tasks, never here.
+            final tasks = [
+              for (final task in allTasks)
+                if (task.status != TaskStatus.archived) task,
+            ];
+            if (tasks.isEmpty) {
+              return const Center(
+                child: Text(
+                  'No tasks yet.\nTap + to add your first one.',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            }
+            final categories = {for (final t in tasks) ...t.categories}.toList()
+              ..sort();
+            final visible = _filtered(tasks);
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: TextField(
+                    key: const Key('task-search'),
+                    decoration: const InputDecoration(
+                      hintText: 'Search tasks…',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
                   ),
-                  onChanged: (v) => setState(() => _query = v),
                 ),
-              ),
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final (label, status) in [
-                      ('All', null),
-                      ('Active', TaskStatus.active),
-                      ('Completed', TaskStatus.completed),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8, top: 8),
-                        child: ChoiceChip(
-                          key: Key('filter-${label.toLowerCase()}'),
-                          label: Text(label),
-                          selected: _statusFilter == status,
-                          // Tapping the already-selected chip resets to All.
-                          onSelected: (_) => setState(() => _statusFilter =
-                              _statusFilter == status ? null : status),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    if (categories.isNotEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 8, top: 8),
-                        child: SizedBox(height: 32, child: VerticalDivider()),
-                      ),
-                    for (final category in categories)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8, top: 8),
-                        child: FilterChip(
-                          key: Key('filter-cat-$category'),
-                          label: Text(category),
-                          selected: _categoryFilter == category,
-                          onSelected: (selected) => setState(
-                            () =>
-                                _categoryFilter = selected ? category : null,
+                SizedBox(
+                  height: 48,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      for (final (label, status) in [
+                        ('All', null),
+                        ('Active', TaskStatus.active),
+                        ('Completed', TaskStatus.completed),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8, top: 8),
+                          child: ChoiceChip(
+                            key: Key('filter-${label.toLowerCase()}'),
+                            label: Text(label),
+                            selected: _statusFilter == status,
+                            // Tapping the already-selected chip resets to All.
+                            onSelected: (_) => setState(
+                              () => _statusFilter = _statusFilter == status
+                                  ? null
+                                  : status,
+                            ),
+                            visualDensity: VisualDensity.compact,
                           ),
-                          visualDensity: VisualDensity.compact,
                         ),
-                      ),
-                  ],
+                      if (categories.isNotEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 8, top: 8),
+                          child: SizedBox(height: 32, child: VerticalDivider()),
+                        ),
+                      for (final category in categories)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8, top: 8),
+                          child: FilterChip(
+                            key: Key('filter-cat-$category'),
+                            label: Text(category),
+                            selected: _categoryFilter == category,
+                            onSelected: (selected) => setState(
+                              () =>
+                                  _categoryFilter = selected ? category : null,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: visible.isEmpty
-                    ? const Center(child: Text('No tasks match your filters.'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 80),
-                        itemCount: visible.length,
-                        itemBuilder: (context, index) =>
-                            _TaskTile(task: visible[index]),
-                      ),
-              ),
-            ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ErrorRetry(
-          message: 'Could not load your tasks.',
-          error: error,
-          onRetry: () => ref.invalidate(tasksProvider),
+                Expanded(
+                  child: visible.isEmpty
+                      ? const Center(
+                          child: Text('No tasks match your filters.'),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 80),
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) =>
+                              _TaskTile(task: visible[index]),
+                        ),
+                ),
+              ],
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => ErrorRetry(
+            message: 'Could not load your tasks.',
+            error: error,
+            onRetry: () => ref.invalidate(tasksProvider),
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -163,9 +171,11 @@ class _TaskTile extends ConsumerWidget {
     await ref.read(taskRepositoryProvider)?.setStatus(task.id, status);
     ref.invalidate(tasksProvider);
     if (status == TaskStatus.archived) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Archived — find it under Settings → Archived tasks.'),
-      ));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Archived — find it under Settings → Archived tasks.'),
+        ),
+      );
     }
   }
 
@@ -175,7 +185,7 @@ class _TaskTile extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final defaultTime =
         ref.read(appSettingsProvider).value?.defaultReminderTime ??
-            notifications.defaultReminderTime;
+        notifications.defaultReminderTime;
     const pick = '__pick__';
     final choice = await showDialog<String>(
       context: context,
@@ -210,14 +220,14 @@ class _TaskTile extends ConsumerWidget {
     String? Function()? newTime;
     if (choice == pick) {
       if (!context.mounted) return;
-      final parts = notifications
-          .parseHhMm(task.reminderTime ?? defaultTime);
+      final parts = notifications.parseHhMm(task.reminderTime ?? defaultTime);
       final picked = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: parts.hour, minute: parts.minute),
       );
       if (picked == null) return;
-      final formatted = '${picked.hour.toString().padLeft(2, '0')}:'
+      final formatted =
+          '${picked.hour.toString().padLeft(2, '0')}:'
           '${picked.minute.toString().padLeft(2, '0')}';
       newTime = () => formatted;
     } else {
@@ -228,11 +238,15 @@ class _TaskTile extends ConsumerWidget {
     if (repo == null) return;
     final saved = await repo.save(task.copyWith(reminderTime: newTime));
     ref.invalidate(tasksProvider);
-    messenger.showSnackBar(SnackBar(
-      content: Text(saved.reminderTime == null
-          ? 'Reminder follows the default time ($defaultTime).'
-          : 'Reminder set to ${saved.reminderTime}.'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          saved.reminderTime == null
+              ? 'Reminder follows the default time ($defaultTime).'
+              : 'Reminder set to ${saved.reminderTime}.',
+        ),
+      ),
+    );
   }
 
   /// Deadline = last active day. Picking a new one recomputes durationDays
@@ -250,9 +264,10 @@ class _TaskTile extends ConsumerWidget {
       helpText: 'Last day of "${task.title}"',
     );
     if (picked == null) return;
-    final newDuration = fromDateKey(toDateKey(picked))
-            .difference(fromDateKey(task.startDate))
-            .inDays +
+    final newDuration =
+        fromDateKey(
+          toDateKey(picked),
+        ).difference(fromDateKey(task.startDate)).inDays +
         1;
     if (newDuration == task.durationDays) return;
 
@@ -260,16 +275,22 @@ class _TaskTile extends ConsumerWidget {
     if (repo == null) return;
     final saved = await repo.save(task.copyWith(durationDays: newDuration));
     ref.invalidate(tasksProvider);
-    messenger.showSnackBar(SnackBar(
-      content: Text(
-          'Deadline moved to ${saved.endDate} (${saved.durationDays} days).'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Deadline moved to ${saved.endDate} (${saved.durationDays} days).',
+        ),
+      ),
+    );
   }
 
   /// Switches between the two ways a run can end. Turning target-days on
   /// pins the goal at the days completed so far plus what is left of the
   /// current window — i.e. the number the user originally asked for.
-  Future<void> _changeCompletionRule(BuildContext context, WidgetRef ref) async {
+  Future<void> _changeCompletionRule(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final picked = await showDialog<CompletionMode>(
       context: context,
@@ -281,14 +302,15 @@ class _TaskTile extends ConsumerWidget {
             title: const Text('Fixed window'),
             subtitle: Text('Ends on ${task.endDate}, whatever happens'),
             selected: task.completionMode == CompletionMode.fixedWindow,
-            onTap: () =>
-                Navigator.of(context).pop(CompletionMode.fixedWindow),
+            onTap: () => Navigator.of(context).pop(CompletionMode.fixedWindow),
           ),
           ListTile(
             key: const Key('rule-targetDays'),
             title: const Text('Target days'),
-            subtitle: Text('Runs until ${task.targetDays} days are actually '
-                'completed — missed days move the end date forward'),
+            subtitle: Text(
+              'Runs until ${task.targetDays} days are actually '
+              'completed — missed days move the end date forward',
+            ),
             selected: task.completionMode == CompletionMode.targetDays,
             onTap: () => Navigator.of(context).pop(CompletionMode.targetDays),
           ),
@@ -298,19 +320,25 @@ class _TaskTile extends ConsumerWidget {
     if (picked == null || picked == task.completionMode) return;
     final repo = ref.read(taskRepositoryProvider);
     if (repo == null) return;
-    await repo.save(task.copyWith(
-      completionMode: picked,
-      // Fixed window has no goal to keep; target days pins today's duration
-      // as the goal so later extensions cannot move it.
-      targetDays: () =>
-          picked == CompletionMode.targetDays ? task.targetDays : null,
-    ));
+    await repo.save(
+      task.copyWith(
+        completionMode: picked,
+        // Fixed window has no goal to keep; target days pins today's duration
+        // as the goal so later extensions cannot move it.
+        targetDays: () =>
+            picked == CompletionMode.targetDays ? task.targetDays : null,
+      ),
+    );
     ref.invalidate(tasksProvider);
-    messenger.showSnackBar(SnackBar(
-      content: Text(picked == CompletionMode.targetDays
-          ? 'Runs until ${task.targetDays} days are completed.'
-          : 'Ends on ${task.endDate}.'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          picked == CompletionMode.targetDays
+              ? 'Runs until ${task.targetDays} days are completed.'
+              : 'Ends on ${task.endDate}.',
+        ),
+      ),
+    );
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -319,7 +347,8 @@ class _TaskTile extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: Text('Delete "${task.title}"?'),
         content: const Text(
-            'This also deletes its daily history and cannot be undone.'),
+          'This also deletes its daily history and cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -350,9 +379,7 @@ class _TaskTile extends ConsumerWidget {
         '${task.categoryLabel != null ? ' · ${task.categoryLabel}' : ''}',
       ),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => TaskDetailScreen(task: task),
-        ),
+        MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(task: task)),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -394,10 +421,7 @@ class _TaskTile extends ConsumerWidget {
                   value: 'deadline',
                   child: Text('Change deadline'),
                 ),
-                PopupMenuItem(
-                  value: 'rule',
-                  child: Text('Completion rule'),
-                ),
+                PopupMenuItem(value: 'rule', child: Text('Completion rule')),
               ],
               const PopupMenuItem(value: 'archive', child: Text('Archive')),
               const PopupMenuItem(value: 'delete', child: Text('Delete')),

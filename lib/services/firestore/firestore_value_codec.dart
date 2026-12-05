@@ -9,8 +9,7 @@ Map<String, dynamic> encodeFields(Map<String, dynamic> data) =>
 Map<String, dynamic> decodeFields(Map<String, dynamic>? fields) {
   if (fields == null) return {};
   return fields.map(
-    (key, value) =>
-        MapEntry(key, decodeValue(value as Map<String, dynamic>)),
+    (key, value) => MapEntry(key, decodeValue(value as Map<String, dynamic>)),
   );
 }
 
@@ -22,14 +21,15 @@ Map<String, dynamic> encodeValue(Object? value) {
     double d => {'doubleValue': d},
     String s => {'stringValue': s},
     DateTime t => {'timestampValue': t.toUtc().toIso8601String()},
-    List l => {
-        'arrayValue': {'values': l.map(encodeValue).toList()}
-      },
-    Map m => {
-        'mapValue': {'fields': encodeFields(m.cast<String, dynamic>())}
-      },
+    List<dynamic> l => {
+      'arrayValue': {'values': l.map(encodeValue).toList()},
+    },
+    Map<dynamic, dynamic> m => {
+      'mapValue': {'fields': encodeFields(m.cast<String, dynamic>())},
+    },
     _ => throw ArgumentError(
-        'Unsupported Firestore value type: ${value.runtimeType}'),
+      'Unsupported Firestore value type: ${value.runtimeType}',
+    ),
   };
 }
 

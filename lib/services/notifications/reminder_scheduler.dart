@@ -117,9 +117,8 @@ DateTime nextReminderInstant(
 }) {
   final next = nextOccurrence(now, hour, minute);
   if (!doneToday) return next;
-  final isStillToday = next.year == now.year &&
-      next.month == now.month &&
-      next.day == now.day;
+  final isStillToday =
+      next.year == now.year && next.month == now.month && next.day == now.day;
   return isStillToday ? nextOccurrence(next, hour, minute) : next;
 }
 
@@ -149,18 +148,21 @@ String encodeReminderPayload({
   required String taskId,
   ReminderSoundChoice sound = const ReminderSoundChoice(),
   int target = 1,
-}) =>
-    jsonEncode({
-      'title': title,
-      'body': body,
-      'minutes': minutes,
-      'taskId': taskId,
-      'target': target,
-      'soundId': sound.sound.id,
-      'soundUri': sound.deviceUri,
-      'soundLabel': sound.deviceLabel,
-      'alarmVolume': sound.alarmVolume,
-    });
+  int? maxPerDay,
+  bool isIntraday = false,
+}) => jsonEncode({
+  'title': title,
+  'body': body,
+  'minutes': minutes,
+  'taskId': taskId,
+  'target': target,
+  'maxPerDay': maxPerDay ?? target,
+  'isIntraday': isIntraday,
+  'soundId': sound.sound.id,
+  'soundUri': sound.deviceUri,
+  'soundLabel': sound.deviceLabel,
+  'alarmVolume': sound.alarmVolume,
+});
 
 ({
   String title,
@@ -168,8 +170,11 @@ String encodeReminderPayload({
   int minutes,
   String taskId,
   int target,
+  int maxPerDay,
+  bool isIntraday,
   ReminderSoundChoice sound,
-})? decodeReminderPayload(String? payload) {
+})?
+decodeReminderPayload(String? payload) {
   if (payload == null || payload.isEmpty) return null;
   try {
     final map = jsonDecode(payload) as Map<String, dynamic>;
@@ -180,6 +185,10 @@ String encodeReminderPayload({
       taskId: map['taskId'] as String,
       // Ticks needed for the day; 1 for every non-intraday task.
       target: map['target'] as int? ?? 1,
+      // Payloads from before these keys existed: infer from the target.
+      maxPerDay: map['maxPerDay'] as int? ?? map['target'] as int? ?? 1,
+      isIntraday:
+          map['isIntraday'] as bool? ?? ((map['target'] as int? ?? 1) > 1),
       // Payloads written before sounds shipped carry no sound keys; the
       // defaults below then reproduce the previous behavior.
       sound: ReminderSoundChoice(

@@ -35,11 +35,11 @@ void main() {
 
     test('target is clamped into 1..occurrences', () {
       Recurrence withTarget(int? target) => Recurrence.intraday(
-            startTime: '08:00',
-            endTime: '12:00',
-            intervalMinutes: 60, // 5 occurrences
-            targetPerDay: target,
-          );
+        startTime: '08:00',
+        endTime: '12:00',
+        intervalMinutes: 60, // 5 occurrences
+        targetPerDay: target,
+      );
 
       expect(withTarget(3).targetPerDay, 3);
       expect(withTarget(5).targetPerDay, 5);
@@ -95,8 +95,11 @@ void main() {
           endTime: '09:05',
           intervalMinutes: step,
         ).occurrencesPerDay;
-        expect(actual, lessThanOrEqualTo(reps),
-            reason: 'asked for \$reps in a 5-minute window, got \$actual');
+        expect(
+          actual,
+          lessThanOrEqualTo(reps),
+          reason: 'asked for \$reps in a 5-minute window, got \$actual',
+        );
       }
     });
 
@@ -110,7 +113,6 @@ void main() {
       expect(r.occurrenceMinutes, [20 * 60]);
       expect(r.targetPerDay, 1);
     });
-
 
     test('a very tight window is capped so the tray is not flooded', () {
       const r = Recurrence.intraday(
@@ -153,14 +155,14 @@ void main() {
 
   group('Task with recurrence', () {
     Task task({Recurrence? recurrence}) => Task(
-          id: 't1',
-          title: 'Drink water',
-          startDate: '2026-08-17',
-          durationDays: 21,
-          recurrence: recurrence ?? const Recurrence.daily(),
-          createdAt: DateTime.utc(2026, 8, 17),
-          updatedAt: DateTime.utc(2026, 8, 17),
-        );
+      id: 't1',
+      title: 'Drink water',
+      startDate: '2026-08-17',
+      durationDays: 21,
+      recurrence: recurrence ?? const Recurrence.daily(),
+      createdAt: DateTime.utc(2026, 8, 17),
+      updatedAt: DateTime.utc(2026, 8, 17),
+    );
 
     test('tasks written before intraday support read back as daily', () {
       final legacy = Task.fromMap('t1', {
@@ -221,6 +223,33 @@ void main() {
       final restored = DailyLog.fromMap('2026-08-17', log.toMap());
       expect(restored.count, 3);
       expect(restored.completed, isFalse);
+    });
+  });
+
+  group('window validation', () {
+    test('a reversed or empty window never yields a negative interval', () {
+      expect(
+        Recurrence.intervalForOccurrences(windowMinutes: -720, occurrences: 5),
+        1,
+      );
+      expect(
+        Recurrence.intervalForOccurrences(windowMinutes: 0, occurrences: 1),
+        1,
+      );
+    });
+
+    test('windowProblem flags reversed windows and impossible counts', () {
+      expect(Recurrence.windowProblem(windowMinutes: -720), isNotNull);
+      expect(Recurrence.windowProblem(windowMinutes: 0), isNotNull);
+      expect(
+        Recurrence.windowProblem(windowMinutes: 5, occurrences: 7),
+        isNotNull,
+      );
+      expect(
+        Recurrence.windowProblem(windowMinutes: 5, occurrences: 6),
+        isNull,
+      );
+      expect(Recurrence.windowProblem(windowMinutes: 720), isNull);
     });
   });
 }

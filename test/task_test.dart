@@ -86,30 +86,40 @@ void main() {
       repo = TaskRepository(gateway, 'u1');
     });
 
-    test('create persists under users/{uid}/tasks and getAll returns it',
-        () async {
-      final task = await repo.create(
-        title: 'Meditate',
-        startDate: '2026-07-13',
-        durationDays: 7,
-      );
+    test(
+      'create persists under users/{uid}/tasks and getAll returns it',
+      () async {
+        final task = await repo.create(
+          title: 'Meditate',
+          startDate: '2026-07-13',
+          durationDays: 7,
+        );
 
-      expect(gateway.docs.keys.single, 'users/u1/tasks/${task.id}');
-      final all = await repo.getAll();
-      expect(all.single.title, 'Meditate');
-      expect(all.single.status, TaskStatus.active);
-    });
+        expect(gateway.docs.keys.single, 'users/u1/tasks/${task.id}');
+        final all = await repo.getAll();
+        expect(all.single.title, 'Meditate');
+        expect(all.single.status, TaskStatus.active);
+      },
+    );
 
     test('getAll sorts newest first', () async {
       final older = await repo.create(
-          title: 'A', startDate: '2026-07-13', durationDays: 1);
+        title: 'A',
+        startDate: '2026-07-13',
+        durationDays: 1,
+      );
       // Force distinct createdAt: rewrite the older doc one hour back.
-      await repo.save(older.copyWith(
-          updatedAt: DateTime.now().toUtc())); // keep save path exercised
-      gateway.docs['users/u1/tasks/${older.id}']!['createdAt'] =
-          DateTime.now().toUtc().subtract(const Duration(hours: 1));
+      await repo.save(
+        older.copyWith(updatedAt: DateTime.now().toUtc()),
+      ); // keep save path exercised
+      gateway.docs['users/u1/tasks/${older.id}']!['createdAt'] = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(hours: 1));
       final newer = await repo.create(
-          title: 'B', startDate: '2026-07-13', durationDays: 1);
+        title: 'B',
+        startDate: '2026-07-13',
+        durationDays: 1,
+      );
 
       final all = await repo.getAll();
       expect(all.map((t) => t.id).toList(), [newer.id, older.id]);

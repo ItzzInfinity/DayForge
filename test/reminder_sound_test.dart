@@ -5,8 +5,11 @@ void main() {
   group('ReminderSound catalogue', () {
     test('every bundled tone maps to an asset and a raw-resource-safe id', () {
       for (final sound in ReminderSound.all) {
-        expect(RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(sound.id), isTrue,
-            reason: '${sound.id} must be a valid Android raw resource name');
+        expect(
+          RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(sound.id),
+          isTrue,
+          reason: '${sound.id} must be a valid Android raw resource name',
+        );
         if (sound.resource != null) {
           expect(sound.assetPath, 'assets/sounds/${sound.resource}.ogg');
         }
@@ -25,16 +28,19 @@ void main() {
     test('channel key changes with the sound and with alarm volume', () {
       const chime = ReminderSoundChoice(sound: ReminderSound.chime);
       const bell = ReminderSoundChoice(sound: ReminderSound.bell);
-      const quietChime =
-          ReminderSoundChoice(sound: ReminderSound.chime, alarmVolume: false);
+      const quietChime = ReminderSoundChoice(
+        sound: ReminderSound.chime,
+        alarmVolume: false,
+      );
 
       // Android channels are immutable, so a different sound or audio usage
       // must land on a different channel or the old sound sticks forever.
       expect(chime.channelKey, isNot(bell.channelKey));
       expect(chime.channelKey, isNot(quietChime.channelKey));
-      expect(chime.channelKey, const ReminderSoundChoice(
-        sound: ReminderSound.chime,
-      ).channelKey);
+      expect(
+        chime.channelKey,
+        const ReminderSoundChoice(sound: ReminderSound.chime).channelKey,
+      );
     });
 
     test('a device pick needs a URI before it counts as one', () {

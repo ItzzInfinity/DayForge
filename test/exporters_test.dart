@@ -68,8 +68,10 @@ void main() {
       expect(first['createdAt'], '2026-07-01T08:00:00.000Z');
       final firstLogs = first['dailyLogs'] as List;
       expect(firstLogs, hasLength(2));
-      expect((firstLogs.first as Map)['completedAt'],
-          '2026-07-01T07:35:00.000Z');
+      expect(
+        (firstLogs.first as Map)['completedAt'],
+        '2026-07-01T07:35:00.000Z',
+      );
       expect((firstLogs.last as Map)['completedAt'], isNull);
       expect((tasks.last as Map)['dailyLogs'], isEmpty);
     });
@@ -81,8 +83,12 @@ void main() {
 
       expect(lines, hasLength(4)); // header + 2 logs + 1 log-less task
       expect(lines.first, startsWith('taskId,title,categories,status'));
-      expect(lines[1],
-          startsWith('t1,Meditate,"Health, Habit",active,2026-07-01,2026-07-21,21,'));
+      expect(
+        lines[1],
+        startsWith(
+          't1,Meditate,"Health, Habit",active,2026-07-01,2026-07-21,21,',
+        ),
+      );
       expect(lines[1], contains('2026-07-01,true,2026-07-01T07:35:00.000Z'));
       expect(lines[2], contains(',false,,'));
       // Comma and quotes in the title must be escaped, log columns empty.
@@ -115,9 +121,13 @@ void main() {
   });
 
   test('exportFileName embeds the export date and format extension', () {
-    expect(exportFileName(bundle, ExportFormat.json),
-        'dayforge_export_2026-07-13.json');
-    expect(exportFileName(bundle, ExportFormat.markdown),
-        'dayforge_export_2026-07-13.md');
+    expect(
+      exportFileName(bundle, ExportFormat.json),
+      'dayforge_export_2026-07-13.json',
+    );
+    expect(
+      exportFileName(bundle, ExportFormat.markdown),
+      'dayforge_export_2026-07-13.md',
+    );
   });
 }

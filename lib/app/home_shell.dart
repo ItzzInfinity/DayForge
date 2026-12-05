@@ -41,12 +41,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     (
       icon: Icons.insights_outlined,
       selected: Icons.insights,
-      label: 'Progress'
+      label: 'Progress',
     ),
     (
       icon: Icons.settings_outlined,
       selected: Icons.settings,
-      label: 'Settings'
+      label: 'Settings',
     ),
   ];
 
@@ -60,25 +60,29 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   late final _tutorialSteps = [
     TutorialStep(
       title: 'Today — your daily checklist',
-      body: 'Tick each task off here every day, with an optional note about '
+      body:
+          'Tick each task off here every day, with an optional note about '
           'how it went. Finish everything and you get a little celebration.',
       targetKey: _navKeys[0],
     ),
     TutorialStep(
       title: 'Tasks — add and manage',
-      body: 'Tap + to add a task: how many days it runs, its category and '
+      body:
+          'Tap + to add a task: how many days it runs, its category and '
           'reminder time. Search, filter and archive from here too.',
       targetKey: _navKeys[1],
     ),
     TutorialStep(
       title: 'Progress — watch it grow',
-      body: 'Streaks, completion bars and an activity grid that glows '
+      body:
+          'Streaks, completion bars and an activity grid that glows '
           'brighter the more you tick.',
       targetKey: _navKeys[2],
     ),
     TutorialStep(
       title: 'Settings — make it yours',
-      body: 'Reminders, snooze, theme, data export — and under Advanced you '
+      body:
+          'Reminders, snooze, theme, data export — and under Advanced you '
           'can backfill days you did before adding a task.',
       targetKey: _navKeys[3],
     ),
@@ -89,10 +93,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void _finishTutorial() {
     setState(() => _tutorialStep = null);
     // Fire-and-forget: worst case the tour shows once more next launch.
-    ref.read(tutorialStoreProvider).markSeen().then(
-          (_) => ref.invalidate(tutorialSeenProvider),
-          onError: (_) {},
-        );
+    ref
+        .read(tutorialStoreProvider)
+        .markSeen()
+        .then((_) => ref.invalidate(tutorialSeenProvider), onError: (_) {});
   }
 
   void _nextTutorialStep() {
@@ -124,8 +128,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       });
     }
 
-    final wide =
-        MediaQuery.sizeOf(context).width >= HomeShell.wideBreakpoint;
+    final wide = MediaQuery.sizeOf(context).width >= HomeShell.wideBreakpoint;
     final body = IndexedStack(index: _index, children: _screens);
 
     final Widget shell;

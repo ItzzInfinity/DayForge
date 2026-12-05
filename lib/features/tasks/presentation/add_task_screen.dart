@@ -80,6 +80,16 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
         )
       : _intervalMinutes;
 
+  /// Why the intraday window cannot be saved, or null when it is fine.
+  /// Overnight windows (20:00 → 08:00) are not supported: a day's reminders
+  /// all belong to one calendar day.
+  String? get _windowProblem => _repeatsIntraday
+      ? Recurrence.windowProblem(
+          windowMinutes: _windowMinutes,
+          occurrences: _byCount ? _repsPerDay : null,
+        )
+      : null;
+
   /// The recurrence the form currently describes.
   Recurrence get _recurrence => _repeatsIntraday
       ? Recurrence.intraday(
@@ -173,6 +183,13 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final problem = _windowProblem;
+    if (problem != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
     final repo = ref.read(taskRepositoryProvider);
     if (repo == null) return;
     setState(() => _busy = true);
@@ -327,8 +344,9 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                       children: [
                         RadioGroup<CompletionMode>(
                           groupValue: _completionMode,
-                          onChanged: (mode) => setState(() =>
-                              _completionMode = mode ?? _completionMode),
+                          onChanged: (mode) => setState(
+                            () => _completionMode = mode ?? _completionMode,
+                          ),
                           child: const Column(
                             children: [
                               RadioListTile<CompletionMode>(
@@ -338,7 +356,8 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                 dense: true,
                                 title: Text('Fixed window'),
                                 subtitle: Text(
-                                    'Ends on the end date, whatever happens'),
+                                  'Ends on the end date, whatever happens',
+                                ),
                               ),
                               RadioListTile<CompletionMode>(
                                 key: Key('rule-targetDays'),
@@ -346,9 +365,11 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 dense: true,
                                 title: Text('Target days'),
-                                subtitle: Text('Runs until that many days are '
-                                    'actually completed — missed days move '
-                                    'the end date forward'),
+                                subtitle: Text(
+                                  'Runs until that many days are '
+                                  'actually completed — missed days move '
+                                  'the end date forward',
+                                ),
                               ),
                             ],
                           ),
@@ -439,9 +460,11 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                 border: OutlineInputBorder(),
                               ),
                               items: [
-                                for (var n = 1;
-                                    n <= Recurrence.maxOccurrencesPerDay;
-                                    n++)
+                                for (
+                                  var n = 1;
+                                  n <= Recurrence.maxOccurrencesPerDay;
+                                  n++
+                                )
                                   DropdownMenuItem(
                                     value: n,
                                     child: Text('$n× a day'),
@@ -506,6 +529,14 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                             },
                           ),
                           const SizedBox(height: 8),
+                          if (_windowProblem != null)
+                            Text(
+                              _windowProblem!,
+                              key: const Key('task-window-error'),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
                           Text(
                             _recurrence.summary,
                             key: const Key('task-repeat-summary'),

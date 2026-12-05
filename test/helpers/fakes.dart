@@ -155,11 +155,11 @@ class FakeFirestoreGateway implements FirestoreGateway {
 
   @override
   Future<List<DocRecord>> getCollection(String path) async => [
-        for (final e in docs.entries)
-          if (e.key.startsWith('$path/') &&
-              !e.key.substring(path.length + 1).contains('/'))
-            (id: e.key.substring(path.length + 1), data: e.value)
-      ];
+    for (final e in docs.entries)
+      if (e.key.startsWith('$path/') &&
+          !e.key.substring(path.length + 1).contains('/'))
+        (id: e.key.substring(path.length + 1), data: e.value),
+  ];
 
   @override
   Stream<Map<String, dynamic>?> watchDocument(String path) =>
@@ -179,8 +179,10 @@ class FlakyFirestoreGateway extends FakeFirestoreGateway {
   @override
   Future<List<DocRecord>> getCollection(String path) async {
     if (failCollectionReads) {
-      throw const FirestoreGatewayException('Backend unavailable',
-          statusCode: 503);
+      throw const FirestoreGatewayException(
+        'Backend unavailable',
+        statusCode: 503,
+      );
     }
     return super.getCollection(path);
   }
