@@ -3,7 +3,7 @@
 All notable changes to DayForge. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `pubspec.yaml`.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-05
 
 The result of a full project audit (2026-12-05): the critical reminder and
 data bugs are fixed, completion taps are now recorded with timestamps,

@@ -6,7 +6,7 @@
 
 **Forge daily habits.** A cross-platform recurring-task tracker: add a task once, tick it every day, leave a note, keep the streak — synced across Android, Windows and Linux.
 
-![version](https://img.shields.io/badge/version-1.3.17-0f766e)
+![version](https://img.shields.io/badge/version-1.4.0-0f766e)
 ![platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux-334155)
 ![Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?logo=flutter&logoColor=white)
 ![backend](https://img.shields.io/badge/backend-Firebase%20(free%20tier)-FFCA28?logo=firebase&logoColor=black)
@@ -56,9 +56,9 @@ Grab the latest build from [**Releases**](https://github.com/ItzzInfinity/DayFor
 
 | Platform | File | Install |
 | --- | --- | --- |
-| Android | `dayforge-1.3.17.apk` | Install over any previous version — the app id is unchanged, so your data stays. |
-| Linux | `dayforge_1.3.17_amd64.deb` | `sudo dpkg -i dayforge_1.3.17_amd64.deb` |
-| Windows | `dayforge-1.3.17-windows.zip` | Unzip and run `advanced_todo.exe`. |
+| Android | `dayforge-1.4.0.apk` | Install over any previous version — the app id is unchanged, so your data stays. |
+| Linux | `dayforge_1.4.0_amd64.deb` | `sudo dpkg -i dayforge_1.4.0_amd64.deb` |
+| Windows | `dayforge-1.4.0-windows.zip` | Unzip and run `advanced_todo.exe`. |
 
 ## Build it yourself
 
@@ -102,7 +102,7 @@ Plain semver, `MAJOR.MINOR.PATCH`, set once in `pubspec.yaml`:
 | **MINOR** | a new feature, backwards compatible |
 | **PATCH** | a bug fix only |
 
-Release files are named for exactly that — `dayforge_1.3.17_amd64.deb` — with a `-dirty` suffix if the tree had uncommitted changes. Full provenance (commit count, sha, timestamp) travels inside the binary instead: **Settings → About** prints it, and `make version` shows both.
+Release files are named for exactly that — `dayforge_1.4.0_amd64.deb` — with a `-dirty` suffix if the tree had uncommitted changes. Full provenance (commit count, sha, timestamp) travels inside the binary instead: **Settings → About** prints it, and `make version` shows both.
 
 ## Screenshots and the icon
 
