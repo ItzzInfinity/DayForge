@@ -16,27 +16,28 @@ final dailyLogRepositoryProvider = Provider<DailyLogRepository?>((ref) {
   return DailyLogRepository(ref.watch(firestoreGatewayProvider), user.uid);
 });
 
-/// Today's log for one task (null if nothing recorded yet). Invalidate after
-/// writes so dependents refresh immediately, even on the polling gateway.
-final todayLogProvider = FutureProvider.family<DailyLog?, String>((
+/// Today's log for one task (null if nothing recorded yet), live: a tick
+/// from another device or a notification action shows up without a refresh
+/// (native: Firestore listener; Linux: 10 s poll while the app is visible).
+/// Writes still invalidate it so the local edit shows immediately.
+final todayLogProvider = StreamProvider.family<DailyLog?, String>((
   ref,
   taskId,
-) async {
+) {
   final repo = ref.watch(dailyLogRepositoryProvider);
-  if (repo == null) return null;
+  if (repo == null) return Stream.value(null);
   final dateKey = toDateKey(ref.watch(currentDateProvider));
-  return repo.get(taskId, dateKey);
+  return repo.watch(taskId, dateKey);
 });
 
-/// Every log of one task (streaks, history). Invalidated together with
-/// [todayLogProvider] after each write on the Today screen.
-final taskLogsProvider = FutureProvider.family<List<DailyLog>, String>((
+/// Every log of one task (streaks, history), live like [todayLogProvider].
+final taskLogsProvider = StreamProvider.family<List<DailyLog>, String>((
   ref,
   taskId,
-) async {
+) {
   final repo = ref.watch(dailyLogRepositoryProvider);
-  if (repo == null) return const [];
-  return repo.getAllForTask(taskId);
+  if (repo == null) return Stream.value(const []);
+  return repo.watchForTask(taskId);
 });
 
 /// Ids of the active tasks already ticked for today. Watching each task's

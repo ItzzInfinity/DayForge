@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
@@ -21,7 +21,7 @@ import '../services/notifications/reminder_scheduler.dart';
 /// and so syncs are serialized: a burst of provider changes collapses into
 /// one debounced run, and a change arriving mid-run schedules exactly one
 /// more run afterwards instead of interleaving `cancelAll`/`zonedSchedule`.
-class ReminderSyncController {
+class ReminderSyncController with WidgetsBindingObserver {
   ReminderSyncController(this._ref)
     : debounce = _ref.read(reminderSyncDebounceProvider) {
     _ref.listen(tasksProvider, (_, _) => request());
@@ -31,7 +31,11 @@ class ReminderSyncController {
     _ref.listen(currentDateProvider, (_, _) => request());
     final scheduler = _ref.read(reminderSchedulerProvider);
     scheduler.onMarkCompleted = markCompleted;
+    // Timers (Linux) stop while the machine sleeps, and Windows only holds a
+    // week of toasts: re-arm whenever the app comes back.
+    WidgetsBinding.instance.addObserver(this);
     _ref.onDispose(() {
+      WidgetsBinding.instance.removeObserver(this);
       _timer?.cancel();
       scheduler.onMarkCompleted = null;
     });
@@ -44,6 +48,11 @@ class ReminderSyncController {
   bool _running = false;
   bool _dirty = false;
   bool _permissionAsked = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) request();
+  }
 
   /// Schedules a sync; calls within [debounce] of each other share one run.
   void request() {

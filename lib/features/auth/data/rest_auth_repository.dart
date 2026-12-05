@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +27,42 @@ class RestAuthRepository implements AuthRepository {
 
   static const _prefsKey = 'rest_auth_session_v1';
 
+  static const _offlineMessage =
+      'No connection. Check your internet and retry.';
+
+  /// Releases the HTTP client and the auth-state stream.
+  void dispose() {
+    _http.close();
+    _controller.close();
+  }
+
+  /// Sends a request and decodes its JSON body. Network failures become an
+  /// [AuthException] a user can act on, and a non-JSON body (a proxy's HTML
+  /// error page, say) decodes to an empty map instead of throwing
+  /// FormatException — callers judge by status code.
+  Future<({int status, Map<String, dynamic> body})> _send(
+    Future<http.Response> Function() request,
+  ) async {
+    final http.Response res;
+    try {
+      res = await request().timeout(const Duration(seconds: 20));
+    } on SocketException {
+      throw const AuthException(_offlineMessage);
+    } on http.ClientException {
+      throw const AuthException(_offlineMessage);
+    } on TimeoutException {
+      throw const AuthException(_offlineMessage);
+    }
+    Map<String, dynamic> body;
+    try {
+      final decoded = jsonDecode(res.body);
+      body = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } on FormatException {
+      body = <String, dynamic>{};
+    }
+    return (status: res.statusCode, body: body);
+  }
+
   @override
   AppUser? get currentUser => _current;
 
@@ -41,7 +78,14 @@ class RestAuthRepository implements AuthRepository {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefsKey);
       if (raw == null) return;
-      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final Map<String, dynamic> data;
+      try {
+        data = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {
+        // A corrupt saved session is the same as none: sign in again.
+        await prefs.remove(_prefsKey);
+        return;
+      }
       final refreshToken = data['refreshToken'] as String?;
       final uid = data['uid'] as String?;
       if (refreshToken == null || uid == null) return;
@@ -60,19 +104,21 @@ class RestAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {
-    final res = await _http.post(
-      Uri.parse(
-        'https://identitytoolkit.googleapis.com/v1/'
-        'accounts:sendOobCode?key=$apiKey',
+    final res = await _send(
+      () => _http.post(
+        Uri.parse(
+          'https://identitytoolkit.googleapis.com/v1/'
+          'accounts:sendOobCode?key=$apiKey',
+        ),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'requestType': 'PASSWORD_RESET', 'email': email}),
       ),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'requestType': 'PASSWORD_RESET', 'email': email}),
     );
-    if (res.statusCode == 200) return;
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final code = ((data['error'] as Map?)?['message'] as String? ?? 'UNKNOWN')
-        .split(' ')
-        .first;
+    if (res.status == 200) return;
+    final code =
+        ((res.body['error'] as Map?)?['message'] as String? ?? 'UNKNOWN')
+            .split(' ')
+            .first;
     // Unknown addresses stay silent (see AuthRepository.sendPasswordReset).
     if (code == 'EMAIL_NOT_FOUND') return;
     throw AuthException(_friendlyMessage(code));
@@ -83,28 +129,36 @@ class RestAuthRepository implements AuthRepository {
     String email,
     String password,
   ) async {
-    final res = await _http.post(
-      Uri.parse(
-        'https://identitytoolkit.googleapis.com/v1/accounts:$endpoint?key=$apiKey',
+    final res = await _send(
+      () => _http.post(
+        Uri.parse(
+          'https://identitytoolkit.googleapis.com/v1/accounts:$endpoint?key=$apiKey',
+        ),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'password': password,
+          'returnSecureToken': true,
+        }),
       ),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'email': email,
-        'password': password,
-        'returnSecureToken': true,
-      }),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode != 200) {
+    final data = res.body;
+    if (res.status != 200) {
       final code = (data['error'] as Map?)?['message'] as String? ?? 'UNKNOWN';
       throw AuthException(_friendlyMessage(code));
     }
+    final uid = data['localId'];
+    final idToken = data['idToken'];
+    final refreshToken = data['refreshToken'];
+    if (uid is! String || idToken is! String || refreshToken is! String) {
+      throw const AuthException('Authentication failed (bad response).');
+    }
     await _setSession(
-      uid: data['localId'] as String,
+      uid: uid,
       email: data['email'] as String? ?? email,
-      idToken: data['idToken'] as String,
-      refreshToken: data['refreshToken'] as String,
-      expiresInSeconds: int.parse(data['expiresIn'] as String? ?? '3600'),
+      idToken: idToken,
+      refreshToken: refreshToken,
+      expiresInSeconds: int.tryParse('${data['expiresIn']}') ?? 3600,
     );
     return _current!;
   }
@@ -129,24 +183,74 @@ class RestAuthRepository implements AuthRepository {
     _controller.add(_current);
   }
 
+  /// The refresh in flight, shared by every caller that arrives while it
+  /// runs: startup fires several reads at once, and each would otherwise
+  /// POST its own refresh (and race to store its own rotated token).
+  Future<String?>? _refreshing;
+
   @override
   Future<String?> getIdToken() async {
     await _restoreSession();
-    final refreshToken = _refreshToken;
-    if (_current == null || refreshToken == null) return null;
+    if (_current == null || _refreshToken == null) return null;
     if (_idToken != null && DateTime.now().isBefore(_expiry)) return _idToken;
-    final res = await _http.post(
-      Uri.parse('https://securetoken.googleapis.com/v1/token?key=$apiKey'),
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'grant_type': 'refresh_token', 'refresh_token': refreshToken},
+    return _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  }
+
+  /// Error codes that mean the saved session can never work again (as
+  /// opposed to a transient outage).
+  static const _deadSessionCodes = {
+    'TOKEN_EXPIRED',
+    'INVALID_REFRESH_TOKEN',
+    'USER_DISABLED',
+    'USER_NOT_FOUND',
+    'CREDENTIAL_TOO_OLD_LOGIN_AGAIN',
+  };
+
+  Future<String?> _refresh() async {
+    final refreshToken = _refreshToken;
+    if (refreshToken == null) return null;
+    final res = await _send(
+      () => _http.post(
+        Uri.parse('https://securetoken.googleapis.com/v1/token?key=$apiKey'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {'grant_type': 'refresh_token', 'refresh_token': refreshToken},
+      ),
     );
-    if (res.statusCode != 200) return null;
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    _idToken = data['id_token'] as String?;
-    _refreshToken = data['refresh_token'] as String? ?? _refreshToken;
+    if (res.status != 200) {
+      final code = ((res.body['error'] as Map?)?['message'] as String? ?? '')
+          .split(' ')
+          .first;
+      if (_deadSessionCodes.contains(code)) {
+        // Revoked or expired for good: end the session so the app returns to
+        // the sign-in screen instead of looping on 401s.
+        await signOut();
+        return null;
+      }
+      throw const AuthException('Could not refresh your session. Retry.');
+    }
+    final idToken = res.body['id_token'];
+    if (idToken is! String) {
+      throw const AuthException('Could not refresh your session. Retry.');
+    }
+    _idToken = idToken;
+    final rotated = res.body['refresh_token'];
+    if (rotated is String && rotated != _refreshToken) {
+      // Firebase may rotate the refresh token; losing the new one would
+      // strand the next launch on an invalid one.
+      _refreshToken = rotated;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _prefsKey,
+        jsonEncode({
+          'uid': _current?.uid,
+          'email': _current?.email,
+          'refreshToken': rotated,
+        }),
+      );
+    }
     _expiry = DateTime.now().add(
       Duration(
-        seconds: int.parse(data['expires_in'] as String? ?? '3600') - 60,
+        seconds: (int.tryParse('${res.body['expires_in']}') ?? 3600) - 60,
       ),
     );
     return _idToken;

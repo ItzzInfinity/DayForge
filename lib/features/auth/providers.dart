@@ -16,7 +16,11 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   if (!kIsWeb && Platform.isLinux) {
     // No native Firebase SDK on Linux; the windows (web-type) app config
     // carries the API key the REST endpoints need. See docs/architecture.md.
-    return RestAuthRepository(apiKey: DefaultFirebaseOptions.windows.apiKey);
+    final repo = RestAuthRepository(
+      apiKey: DefaultFirebaseOptions.windows.apiKey,
+    );
+    ref.onDispose(repo.dispose);
+    return repo;
   }
   return FirebaseAuthRepository(fb.FirebaseAuth.instance);
 });

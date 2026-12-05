@@ -20,6 +20,9 @@ class RestFirestoreGateway implements FirestoreGateway {
 
   final String projectId;
 
+  /// Releases the HTTP client.
+  void dispose() => _http.close();
+
   /// Supplies a fresh Firebase ID token (AuthRepository.getIdToken).
   final Future<String?> Function() idTokenProvider;
 
@@ -113,26 +116,76 @@ class RestFirestoreGateway implements FirestoreGateway {
   Stream<List<DocRecord>> watchCollection(String path) =>
       _poll(() => getCollection(path));
 
-  /// Emits the first fetch immediately, then re-fetches on [pollInterval],
-  /// emitting only when the payload actually changed. Transient errors after
-  /// a successful first fetch are swallowed (next poll retries).
-  Stream<T> _poll<T>(Future<T> Function() fetch) async* {
-    String? lastJson;
-    var first = true;
-    while (true) {
-      try {
-        final value = await fetch();
-        final asJson = jsonEncode(value, toEncodable: _jsonFallback);
-        if (asJson != lastJson) {
-          lastJson = asJson;
-          yield value;
-        }
-      } catch (_) {
-        if (first) rethrow;
-      }
-      first = false;
-      await Future<void>.delayed(pollInterval);
+  /// Pauses or resumes every watch loop. The app pauses polling while it is
+  /// in the background: nobody is looking, and each poll costs a billable
+  /// read. Resuming fetches straight away.
+  void setPollingActive(bool active) {
+    if (_pollingActive == active) return;
+    _pollingActive = active;
+    if (active) {
+      final waiting = _resumeSignal;
+      _resumeSignal = Completer<void>();
+      waiting.complete();
     }
+  }
+
+  bool _pollingActive = true;
+  Completer<void> _resumeSignal = Completer<void>();
+
+  /// Consecutive failed polls before the stream reports an error. One blip
+  /// is retried silently; a persistent outage or expired session must not
+  /// hide behind stale data forever.
+  static const _errorAfterFailures = 3;
+
+  /// Emits the first fetch immediately, then re-fetches on [pollInterval],
+  /// emitting only when the payload actually changed. A failing first fetch
+  /// errors at once; later failures error after [_errorAfterFailures] in a
+  /// row (the stream keeps polling, and the next success clears the error).
+  Stream<T> _poll<T>(Future<T> Function() fetch) {
+    late final StreamController<T> controller;
+    var listening = false;
+
+    Future<void> loop() async {
+      String? lastJson;
+      var failures = 0;
+      var first = true;
+      while (listening) {
+        if (!_pollingActive) {
+          await _resumeSignal.future;
+          continue;
+        }
+        try {
+          final value = await fetch();
+          if (!listening) return;
+          failures = 0;
+          final asJson = jsonEncode(value, toEncodable: _jsonFallback);
+          if (asJson != lastJson) {
+            lastJson = asJson;
+            controller.add(value);
+          }
+        } catch (e) {
+          if (!listening) return;
+          failures++;
+          if (first || failures == _errorAfterFailures) {
+            controller.addError(e);
+            // Re-emit on recovery even if the data is unchanged, so a
+            // listener showing the error clears it.
+            lastJson = null;
+          }
+        }
+        first = false;
+        await Future<void>.delayed(pollInterval);
+      }
+    }
+
+    controller = StreamController<T>(
+      onListen: () {
+        listening = true;
+        unawaited(loop());
+      },
+      onCancel: () => listening = false,
+    );
+    return controller.stream;
   }
 
   static Object? _jsonFallback(Object? value) => switch (value) {

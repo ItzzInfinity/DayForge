@@ -454,7 +454,21 @@ class LocalReminderScheduler implements ReminderScheduler {
       final times = reminderTimesFor(task, defaultTime: defaultTime);
       var slot = 0;
 
-      for (final time in times) {
+      if (Platform.isWindows) {
+        await _scheduleWindowsWeek(
+          task: task,
+          times: times,
+          now: now,
+          baseId: baseId,
+          snoozeMinutes: snoozeMinutes,
+          payload: payload,
+          sound: sound,
+          doneToday: doneToday,
+        );
+      }
+
+      for (final time
+          in Platform.isWindows ? const <({int hour, int minute})>[] : times) {
         // Windows burns a slot per day per occurrence, so it may run out
         // before the week is up; the next launch schedules the rest.
         if (slot >= notificationSlotsPerTask - 1) break;
@@ -479,25 +493,6 @@ class LocalReminderScheduler implements ReminderScheduler {
             matchDateTimeComponents: DateTimeComponents.time,
           );
           slot++;
-        } else if (Platform.isWindows) {
-          // No repeating toasts on Windows: schedule the coming week and
-          // refresh on every launch/sync.
-          var when = firstAt;
-          for (var day = 0; day < _windowsDaysAhead; day++) {
-            if (toDateKey(when).compareTo(task.endDate) > 0) break;
-            if (slot >= notificationSlotsPerTask - 1) break;
-            await _plugin.zonedSchedule(
-              id: baseId + slot,
-              title: 'DayForge',
-              body: _bodyFor(task),
-              scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
-              notificationDetails: reminderDetails(snoozeMinutes, sound: sound),
-              payload: payload,
-              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-            );
-            when = when.add(const Duration(days: 1));
-            slot++;
-          }
         } else if (Platform.isLinux) {
           _scheduleLinuxTimer(
             task,
@@ -520,6 +515,54 @@ class LocalReminderScheduler implements ReminderScheduler {
     }
   }
 
+  /// Windows has no repeating toasts: schedule the coming week one-shot and
+  /// refresh on every launch/sync.
+  ///
+  /// Days are the OUTER loop and times the inner one, so a task with many
+  /// reminders a day spends its 63-slot budget on the nearest days first —
+  /// today's later reminders are never starved by next week's early ones.
+  Future<void> _scheduleWindowsWeek({
+    required Task task,
+    required List<({int hour, int minute})> times,
+    required DateTime now,
+    required int baseId,
+    required int snoozeMinutes,
+    required String payload,
+    required ReminderSoundChoice sound,
+    required bool doneToday,
+  }) async {
+    var slot = 0;
+    for (var day = 0; day < _windowsDaysAhead; day++) {
+      for (final time in times) {
+        if (slot >= notificationSlotsPerTask - 1) return;
+        final first = nextReminderInstant(
+          now,
+          time.hour,
+          time.minute,
+          doneToday: doneToday,
+        );
+        final when = DateTime(
+          first.year,
+          first.month,
+          first.day + day,
+          first.hour,
+          first.minute,
+        );
+        if (toDateKey(when).compareTo(task.endDate) > 0) continue;
+        await _plugin.zonedSchedule(
+          id: baseId + slot,
+          title: 'DayForge',
+          body: _bodyFor(task),
+          scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
+          notificationDetails: reminderDetails(snoozeMinutes, sound: sound),
+          payload: payload,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+        slot++;
+      }
+    }
+  }
+
   /// Linux has no OS-level scheduling; fire from an in-app timer while the
   /// app is running, then re-arm for the next day.
   void _scheduleLinuxTimer(
@@ -531,8 +574,13 @@ class LocalReminderScheduler implements ReminderScheduler {
     String payload,
     ReminderSoundChoice sound, {
     bool doneToday = false,
+    DateTime? after,
   }) {
-    final now = DateTime.now();
+    var now = DateTime.now();
+    // Timers can wake a hair early; re-arming from "now" would then pick the
+    // same minute again and fire twice. Never plan from before the instant
+    // that just fired.
+    if (after != null && now.isBefore(after)) now = after;
     final next = nextReminderInstant(now, hour, minute, doneToday: doneToday);
     if (toDateKey(next).compareTo(task.endDate) > 0) return;
     _linuxTimers[id] = Timer(next.difference(now), () async {
@@ -556,6 +604,7 @@ class LocalReminderScheduler implements ReminderScheduler {
           snoozeMinutes,
           payload,
           sound,
+          after: next,
         );
       }
     });
