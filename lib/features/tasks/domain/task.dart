@@ -6,6 +6,10 @@ import 'rollover.dart';
 enum TaskStatus { active, completed, archived }
 
 class Task {
+  /// Longest run a task may be given (five years). Keeps date pickers,
+  /// calendars and month loops bounded.
+  static const maxDurationDays = 1825;
+
   Task({
     required this.id,
     required this.title,
@@ -110,11 +114,15 @@ class Task {
       title: map['title'] as String? ?? '',
       description: map['description'] as String?,
       categories: switch (map['categories']) {
-        final List<dynamic> list => [for (final c in list) c as String],
+        final List<dynamic> list => [
+          for (final c in list)
+            if (c is String) c,
+        ],
         _ => [if (legacy != null && legacy.isNotEmpty) legacy],
       },
-      startDate: map['startDate'] as String,
-      durationDays: map['durationDays'] as int,
+      startDate: _requireString(map, 'startDate'),
+      // Firestore may hand back a whole number as a double (e.g. 21.0).
+      durationDays: _requireInt(map, 'durationDays'),
       reminderTime: map['reminderTime'] as String?,
       recurrence: Recurrence.fromMap(
         (map['recurrence'] as Map?)?.cast<String, dynamic>(),
@@ -123,12 +131,29 @@ class Task {
       completionMode:
           CompletionMode.values.asNameMap()[map['completionMode'] as String?] ??
           CompletionMode.fixedWindow,
-      targetDays: map['targetDays'] as int?,
+      targetDays: (map['targetDays'] as num?)?.toInt(),
       status: TaskStatus.values.asNameMap()[map['status']] ?? TaskStatus.active,
-      createdAt: map['createdAt'] as DateTime,
-      updatedAt: map['updatedAt'] as DateTime,
+      // A doc missing its timestamps (hand-edited, partially written) sorts
+      // as the oldest instead of taking the whole task list down.
+      createdAt: _date(map['createdAt']),
+      updatedAt: _date(map['updatedAt']),
     );
   }
+
+  static String _requireString(Map<String, dynamic> map, String key) {
+    final v = map[key];
+    if (v is String && v.isNotEmpty) return v;
+    throw FormatException('Task document has no valid "$key"', v);
+  }
+
+  static int _requireInt(Map<String, dynamic> map, String key) {
+    final v = map[key];
+    if (v is num && v.isFinite) return v.toInt();
+    throw FormatException('Task document has no valid "$key"', v);
+  }
+
+  static DateTime _date(Object? v) =>
+      v is DateTime ? v : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
   Task copyWith({
     String? title,

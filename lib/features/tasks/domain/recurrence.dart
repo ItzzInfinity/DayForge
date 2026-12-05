@@ -165,8 +165,13 @@ class Recurrence {
     return Recurrence.intraday(
       startTime: map['startTime'] as String? ?? '08:00',
       endTime: map['endTime'] as String? ?? '20:00',
-      intervalMinutes: map['intervalMinutes'] as int? ?? 60,
-      targetPerDay: map['targetPerDay'] as int?,
+      // Older builds could store a negative interval (reversed window); clamp
+      // so such a task loads instead of tripping the constructor's assert.
+      intervalMinutes: ((map['intervalMinutes'] as num?)?.toInt() ?? 60).clamp(
+        1,
+        24 * 60,
+      ),
+      targetPerDay: (map['targetPerDay'] as num?)?.toInt(),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../../core/utils/id_generator.dart';
 import '../../../services/firestore/firestore_gateway.dart';
 import '../domain/recurrence.dart';
@@ -87,8 +89,16 @@ class TaskRepository {
       _gateway.watchCollection(_collection).map(_sorted);
 
   static List<Task> _sorted(List<DocRecord> records) {
-    final tasks = [for (final r in records) Task.fromMap(r.id, r.data)]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final tasks = <Task>[];
+    for (final r in records) {
+      try {
+        tasks.add(Task.fromMap(r.id, r.data));
+      } catch (e) {
+        // One unreadable document must not hide every other task.
+        debugPrint('skipping unreadable task ${r.id}: $e');
+      }
+    }
+    tasks.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return tasks;
   }
 }

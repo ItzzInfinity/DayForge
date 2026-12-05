@@ -269,11 +269,15 @@ class _TaskTile extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final start = fromDateKey(task.startDate);
     final current = fromDateKey(task.endDate);
+    // Never earlier than the current end: a task already longer than the
+    // cap (extended by rollover) would otherwise crash the picker with
+    // initialDate > lastDate.
+    final cap = start.add(const Duration(days: Task.maxDurationDays - 1));
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
       firstDate: start,
-      lastDate: start.add(const Duration(days: 5 * 365)),
+      lastDate: current.isAfter(cap) ? current : cap,
       helpText: 'Last day of "${task.title}"',
     );
     if (picked == null) return;

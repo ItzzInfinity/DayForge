@@ -29,7 +29,8 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
   /// instantly while the write and re-read are in flight.
   final _overrides = <String, bool>{};
 
-  Future<void> _setDay(String taskId, String dateKey, bool completed) async {
+  Future<void> _setDay(Task task, String dateKey, bool completed) async {
+    final taskId = task.id;
     setState(() => _overrides[dateKey] = completed);
     final repo = ref.read(dailyLogRepositoryProvider);
     if (repo == null) return;
@@ -39,9 +40,15 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
         dateKey,
         completed: completed,
         source: CompletionSource.backfill,
+        // An intraday day counts as done at its target, not at one tick.
+        completedCount: task.recurrence.isIntraday ? task.targetPerDay : null,
       );
       ref.invalidate(taskLogsProvider(taskId));
       ref.invalidate(todayLogProvider(taskId));
+      // Once the fresh logs are in, the local override has done its job; a
+      // stale one would hide later changes made elsewhere.
+      await ref.read(taskLogsProvider(taskId).future);
+      if (mounted) setState(() => _overrides.remove(dateKey));
     } catch (_) {
       if (!mounted) return;
       setState(() => _overrides[dateKey] = !completed);
@@ -105,7 +112,7 @@ class _BackfillScreenState extends ConsumerState<BackfillScreen> {
                       task: task,
                       today: today,
                       overrides: _overrides,
-                      onChanged: (dateKey, v) => _setDay(task.id, dateKey, v),
+                      onChanged: (dateKey, v) => _setDay(task, dateKey, v),
                     ),
                   ),
               ],

@@ -23,7 +23,11 @@ class DailyLogRepository {
     String dateKey, {
     required bool completed,
     CompletionSource source = CompletionSource.today,
+    // What the day's count becomes when completed: 1 for a plain daily task,
+    // the target for an intraday one being ticked as a whole (backfill).
+    int? completedCount,
   }) async {
+    final count = completed ? (completedCount ?? 1) : 0;
     // Stamped before any await: the log's completedAt and the event share it.
     final now = DateTime.now().toUtc();
     await _gateway.setDocument(_doc(taskId, dateKey), {
@@ -31,7 +35,7 @@ class DailyLogRepository {
       'completed': completed,
       // A plain daily task is 0 or 1; keeping the count in step means the
       // two tick paths never disagree about the same day.
-      'count': completed ? 1 : 0,
+      'count': count,
       'completedAt': completed ? now : null,
       'updatedAt': now,
     }, merge: true);
@@ -42,7 +46,7 @@ class DailyLogRepository {
         action: completed ? CompletionAction.complete : CompletionAction.undo,
         source: source,
         tappedAt: now,
-        countAfter: completed ? 1 : 0,
+        countAfter: count,
         completedAfter: completed,
       ),
     );

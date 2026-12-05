@@ -1,11 +1,134 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // All app data lives under users/{uid}; only the owner may touch it.
+
+    // ---- helpers -----------------------------------------------------------
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Optional field: absent or null is fine; otherwise it must match.
+    function optString(d, key, maxLen) {
+      return !(key in d) || d[key] == null
+        || (d[key] is string && d[key].size() <= maxLen);
+    }
+    function optBool(d, key) {
+      return !(key in d) || d[key] == null || d[key] is bool;
+    }
+    function optInt(d, key, lo, hi) {
+      return !(key in d) || d[key] == null
+        || (d[key] is int && d[key] >= lo && d[key] <= hi);
+    }
+    function optTimestamp(d, key) {
+      return !(key in d) || d[key] == null || d[key] is timestamp;
+    }
+
+    // ---- shapes ------------------------------------------------------------
+    // These validate the document as it will exist after the write, so they
+    // hold for merge updates too. Limits are deliberately looser than the
+    // client's (e.g. durationDays 3650 vs the form's 1825) so a legitimate
+    // client-side extension is never rejected.
+
+    function validProfile(d) {
+      return optString(d, 'email', 320)
+        && optString(d, 'displayName', 200)
+        && optTimestamp(d, 'createdAt');
+    }
+
+    function validSettings(d) {
+      return d.keys().size() <= 40
+        && optInt(d, 'defaultDurationDays', 1, 3650)
+        && optString(d, 'defaultReminderTime', 5)
+        && optBool(d, 'notificationsEnabled')
+        && optInt(d, 'snoozeMinutes', 1, 1440)
+        && optString(d, 'reminderSoundId', 32)
+        && optString(d, 'deviceSoundUri', 2048)
+        && optString(d, 'deviceSoundLabel', 200)
+        && optBool(d, 'alarmVolume')
+        && optString(d, 'themeMode', 16);
+    }
+
+    function validTask(d) {
+      return d.keys().size() <= 40
+        && d.title is string && d.title.size() <= 200
+        && optString(d, 'description', 5000)
+        && (!('categories' in d) || (d.categories is list && d.categories.size() <= 20))
+        && d.startDate is string && d.startDate.size() == 10
+        && d.durationDays is int && d.durationDays >= 1 && d.durationDays <= 3650
+        && optString(d, 'reminderTime', 5)
+        && (!('recurrence' in d) || d.recurrence == null || d.recurrence is map)
+        && optString(d, 'completionMode', 16)
+        && optInt(d, 'targetDays', 1, 3650)
+        && d.status in ['active', 'completed', 'archived']
+        && optTimestamp(d, 'createdAt')
+        && optTimestamp(d, 'updatedAt');
+    }
+
+    function validDailyLog(d) {
+      return d.keys().size() <= 12
+        && optString(d, 'date', 10)
+        && optBool(d, 'completed')
+        && optInt(d, 'count', 0, 1000)
+        && optString(d, 'remark', 5000)
+        && optTimestamp(d, 'completedAt')
+        && optTimestamp(d, 'updatedAt');
+    }
+
+    // One tap on complete / tick / undo. Append-only history.
+    function validCompletionEvent(d) {
+      return d.keys().hasOnly([
+          'taskId', 'dateKey', 'action', 'source', 'tappedAt',
+          'tzOffsetMinutes', 'countAfter', 'completedAfter'])
+        && d.keys().hasAll([
+          'taskId', 'dateKey', 'action', 'source', 'tappedAt',
+          'countAfter', 'completedAfter'])
+        && d.taskId is string && d.taskId.size() <= 128
+        && d.dateKey is string && d.dateKey.size() == 10
+        && d.action in ['complete', 'tick', 'undo']
+        && d.source in ['today', 'notification', 'notification_bg', 'backfill']
+        && d.tappedAt is timestamp
+        && optInt(d, 'tzOffsetMinutes', -1000, 1000)
+        && d.countAfter is int && d.countAfter >= 0 && d.countAfter <= 1000
+        && d.completedAfter is bool;
+    }
+
+    // ---- access ------------------------------------------------------------
+    // Everything lives under users/{uid}, owner only. Anything not matched
+    // below (including any other subcollection) is denied.
+
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-      match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      match /settings/{doc} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSettings(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validTask(request.resource.data);
+        allow delete: if isOwner(uid);
+
+        match /daily_logs/{dateKey} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid)
+            && dateKey.size() == 10
+            && validDailyLog(request.resource.data);
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      // Never edited after the fact; deletable so a deleted task's history
+      // (or the account) can be cleaned up.
+      match /completion_events/{eventId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validCompletionEvent(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid);
       }
     }
   }

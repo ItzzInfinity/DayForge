@@ -56,5 +56,8 @@ Object? decodeValue(Map<String, dynamic> value) {
     final fields = (value['mapValue'] as Map)['fields'] as Map?;
     return decodeFields(fields?.cast<String, dynamic>());
   }
-  throw ArgumentError('Unsupported Firestore value JSON: $value');
+  // Types DayForge never writes (geoPoint, bytes, ...). Reading them must
+  // not take the whole collection down; they surface as null.
+  if (value.containsKey('referenceValue')) return value['referenceValue'];
+  return null;
 }

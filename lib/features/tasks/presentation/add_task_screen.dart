@@ -38,6 +38,10 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
     text: (ref.read(appSettingsProvider).value?.defaultDurationDays ?? 21)
         .toString(),
   );
+
+  /// Once the user types a duration, a late-arriving settings load must not
+  /// replace it.
+  bool _durationEdited = false;
   late DateTime _startDate = ref.read(currentDateProvider);
   TimeOfDay? _reminder;
   bool _busy = false;
@@ -226,6 +230,12 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Settings can resolve after this screen opens: adopt the configured
+    // default unless the user has already typed their own.
+    ref.listen(appSettingsProvider, (_, next) {
+      final days = next.value?.defaultDurationDays;
+      if (days != null && !_durationEdited) _duration.text = days.toString();
+    });
     return Scaffold(
       appBar: AppBar(title: const Text('New task')),
       body: Form(
@@ -309,6 +319,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                   TextFormField(
                     key: const Key('task-duration'),
                     controller: _duration,
+                    onChanged: (_) => _durationEdited = true,
                     decoration: const InputDecoration(
                       labelText: 'Duration (days) *',
                       helperText: 'How many days this task should continue',
@@ -319,6 +330,9 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                       final days = int.tryParse((v ?? '').trim());
                       if (days == null || days < 1) {
                         return 'Enter a number of days (1 or more)';
+                      }
+                      if (days > Task.maxDurationDays) {
+                        return 'At most ${Task.maxDurationDays} days (5 years)';
                       }
                       return null;
                     },

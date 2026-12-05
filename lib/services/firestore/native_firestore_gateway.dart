@@ -64,7 +64,8 @@ class NativeFirestoreGateway implements FirestoreGateway {
       data.map((k, v) => MapEntry(k, _convert(v)));
 
   static Object? _convert(Object? value) => switch (value) {
-    Timestamp t => t.toDate(),
+    // UTC, like the REST gateway's parsed timestamps.
+    Timestamp t => t.toDate().toUtc(),
     List<dynamic> l => l.map(_convert).toList(),
     Map<dynamic, dynamic> m => m.map(
       (k, v) => MapEntry(k as String, _convert(v)),

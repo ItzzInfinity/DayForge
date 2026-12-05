@@ -54,7 +54,10 @@ TaskProgress calculateProgress({
       .where(
         (date) =>
             date.compareTo(task.startDate) >= 0 &&
-            date.compareTo(todayKey) <= 0,
+            date.compareTo(todayKey) <= 0 &&
+            // Logs left behind after the deadline was shortened must not
+            // push completion past 100%.
+            date.compareTo(task.endDate) <= 0,
       )
       .length;
 
