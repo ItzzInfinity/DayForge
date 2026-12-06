@@ -3,6 +3,30 @@
 All notable changes to DayForge. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `pubspec.yaml`.
 
+## [1.5.0] - 2026-12-06
+
+### Added
+- **Edit any task.** The task menu's new **Edit** opens the same form as the
+  + button, pre-filled, so title, description, categories, start date,
+  duration, reminder time, repeat schedule, target and completion rule can
+  all be changed in one place. It replaces the separate "Change reminder
+  time", "Change deadline" and "Completion rule" items.
+- The add/edit form now states in plain numbers what completes a day, e.g.
+  "The day completes at 9 of 17 ticks (majority rule)", and warns when a
+  custom target is stricter than the majority rule.
+
+- **Recalculate days already logged.** Editing an intraday task's target
+  re-judges today's log, and (switch on by default) earlier days too, so
+  days with enough ticks under the new target count as done. No completion
+  events are written for this.
+
+### Fixed
+- **Quick taps on + could be lost**, leaving the stored count (and the
+  day's completion) behind what the screen showed. Updates to one day's log
+  now run one at a time.
+- A target typed as "15" on a task with 17 reminders meant all 15 were
+  needed, not a majority; the form now makes that visible before saving.
+
 ## [1.4.0] - 2026-12-05
 
 The result of a full project audit (2026-12-05): the critical reminder and

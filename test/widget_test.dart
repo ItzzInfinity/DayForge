@@ -475,9 +475,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Completion rule'));
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
+    expect(find.text('Edit task'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('rule-targetDays')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('rule-targetDays')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('task-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('task-submit')));
     await tester.pumpAndSettle();
 
     expect(gateway.docs['users/u/tasks/t1']!['completionMode'], 'targetDays');
@@ -1447,34 +1460,281 @@ void main() {
       expect(find.text('Meditate'), findsOneWidget);
     });
 
-    testWidgets('Change reminder time sets and clears a per-task override', (
+    Future<void> openEdit(WidgetTester tester, String id) async {
+      await tester.tap(find.byKey(ValueKey('task-menu-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> saveEdit(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('task-submit')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const Key('task-submit')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the menu no longer has the one-off change dialogs', (
+      tester,
+    ) async {
+      await pumpTasksTab(tester);
+      await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Change reminder time'), findsNothing);
+      expect(find.text('Change deadline'), findsNothing);
+      expect(find.text('Completion rule'), findsNothing);
+    });
+
+    testWidgets('Edit opens the form pre-filled and saves changes in place', (
+      tester,
+    ) async {
+      await pumpTasksTab(tester);
+      await openEdit(tester, 't1');
+
+      expect(find.widgetWithText(AppBar, 'Edit task'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('task-title')))
+            .controller!
+            .text,
+        'Meditate',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('task-duration')))
+            .controller!
+            .text,
+        '7',
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('task-title')),
+        'Meditate well',
+      );
+      await saveEdit(tester);
+
+      final doc = gateway.docs['users/u/tasks/t1']!;
+      expect(doc['title'], 'Meditate well');
+      // Same document, not a copy: status, dates and creation time survive.
+      expect(doc['status'], 'active');
+      expect(doc['startDate'], '2026-07-13');
+      expect(doc['createdAt'], DateTime.utc(2026, 7, 1));
+      expect(
+        gateway.docs.keys.where(
+          (k) => k.startsWith('users/u/tasks/') && !k.contains('/daily_logs'),
+        ),
+        hasLength(3),
+      );
+      expect(find.text('Meditate well'), findsOneWidget);
+    });
+
+    testWidgets('Edit sets a per-task reminder time', (tester) async {
+      await pumpTasksTab(tester);
+      await openEdit(tester, 't1');
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('task-reminder')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const Key('task-reminder')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK')); // accept the pre-filled 08:00
+      await tester.pumpAndSettle();
+      await saveEdit(tester);
+
+      expect(gateway.docs['users/u/tasks/t1']!['reminderTime'], '08:00');
+    });
+
+    testWidgets('Edit recomputes the end date from a new duration', (
       tester,
     ) async {
       await pumpTasksTab(tester);
 
-      await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Change reminder time'));
-      await tester.pumpAndSettle();
+      // t1 runs 2026-07-13 + 7 days → ends 2026-07-19.
+      Finder inTile(String text) => find.descendant(
+        of: find.byKey(const ValueKey('task-tile-t1')),
+        matching: find.textContaining(text),
+      );
+      expect(inTile('→ 2026-07-19 · 7 days'), findsOneWidget);
 
-      // No per-task time yet → only "Pick a time…", showing the default.
-      expect(find.text('Currently 08:00'), findsOneWidget);
-      expect(find.byKey(const Key('reminder-clear')), findsNothing);
-      await tester.tap(find.byKey(const Key('reminder-pick')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK')); // accept the pre-filled 08:00
-      await tester.pumpAndSettle();
-      expect(gateway.docs['users/u/tasks/t1']!['reminderTime'], '08:00');
+      await openEdit(tester, 't1');
+      await tester.enterText(find.byKey(const Key('task-duration')), '13');
+      await saveEdit(tester);
 
-      // With an override set, the clear option appears and removes it.
-      await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Change reminder time'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('reminder-clear')));
-      await tester.pumpAndSettle();
-      expect(gateway.docs['users/u/tasks/t1']!['reminderTime'], isNull);
+      expect(gateway.docs['users/u/tasks/t1']!['durationDays'], 13);
+      expect(inTile('→ 2026-07-25 · 13 days'), findsOneWidget);
     });
+
+    Map<String, dynamic> intraday15() => {
+      ...gateway.docs['users/u/tasks/t1']!,
+      'recurrence': {
+        'kind': 'intraday',
+        'startTime': '08:00',
+        'endTime': '20:00',
+        'intervalMinutes': 45,
+        'targetPerDay': 15,
+      },
+    };
+
+    Map<String, dynamic> dayLog(String date, int count, {bool done = false}) =>
+        {
+          'date': date,
+          'count': count,
+          'completed': done,
+          if (done) 'completedAt': DateTime.utc(2026, 7, 1, 12),
+          'updatedAt': DateTime.utc(2026, 7, 1, 18),
+        };
+
+    testWidgets('clearing a too-strict target re-judges today and past days', (
+      tester,
+    ) async {
+      gateway.docs['users/u/tasks/t1'] = intraday15();
+      gateway.docs['users/u/tasks/t1/daily_logs/2026-07-12'] = dayLog(
+        '2026-07-12',
+        10,
+      );
+      gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'] = dayLog(
+        '2026-07-13',
+        10,
+      );
+      gateway.docs['users/u/tasks/t1/daily_logs/2026-07-11'] = dayLog(
+        '2026-07-11',
+        5,
+      );
+      await pumpTasksTab(tester);
+      await openEdit(tester, 't1');
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('task-target')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byKey(const Key('task-target')), '');
+      await saveEdit(tester);
+
+      Map<String, dynamic> log(String d) =>
+          gateway.docs['users/u/tasks/t1/daily_logs/$d']!;
+      // 9 of 17 is the majority: 10 ticks now count, 5 still do not.
+      expect(log('2026-07-13')['completed'], isTrue);
+      expect(log('2026-07-12')['completed'], isTrue);
+      expect(log('2026-07-11')['completed'], isFalse);
+      // A newly completed day takes the time it was last written, not null.
+      expect(log('2026-07-12')['completedAt'], DateTime.utc(2026, 7, 1, 18));
+    });
+
+    testWidgets('with the switch off only today is re-judged', (tester) async {
+      gateway.docs['users/u/tasks/t1'] = intraday15();
+      gateway.docs['users/u/tasks/t1/daily_logs/2026-07-12'] = dayLog(
+        '2026-07-12',
+        10,
+      );
+      gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'] = dayLog(
+        '2026-07-13',
+        10,
+      );
+      await pumpTasksTab(tester);
+      await openEdit(tester, 't1');
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('task-recalculate-past')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byKey(const Key('task-target')), '');
+      await tester.tap(find.byKey(const Key('task-recalculate-past')));
+      await tester.pumpAndSettle();
+      await saveEdit(tester);
+
+      expect(
+        gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13']!['completed'],
+        isTrue,
+      );
+      expect(
+        gateway.docs['users/u/tasks/t1/daily_logs/2026-07-12']!['completed'],
+        isFalse,
+      );
+    });
+
+    testWidgets(
+      'a stricter target un-completes a day that no longer qualifies',
+      (tester) async {
+        gateway.docs['users/u/tasks/t1'] = {
+          ...intraday15(),
+          'recurrence': {
+            'kind': 'intraday',
+            'startTime': '08:00',
+            'endTime': '20:00',
+            'intervalMinutes': 45,
+          },
+        };
+        gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13'] = dayLog(
+          '2026-07-13',
+          9,
+          done: true,
+        );
+        await pumpTasksTab(tester);
+        await openEdit(tester, 't1');
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('task-target')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(find.byKey(const Key('task-target')), '12');
+        await saveEdit(tester);
+
+        final log = gateway.docs['users/u/tasks/t1/daily_logs/2026-07-13']!;
+        expect(log['completed'], isFalse);
+        expect(log['completedAt'], isNull);
+      },
+    );
+
+    testWidgets(
+      'Edit keeps an every-45-minutes schedule and explains a strict target',
+      (tester) async {
+        gateway.docs['users/u/tasks/t1'] = {
+          ...gateway.docs['users/u/tasks/t1']!,
+          'recurrence': {
+            'kind': 'intraday',
+            'startTime': '08:00',
+            'endTime': '20:00',
+            'intervalMinutes': 45,
+            'targetPerDay': 15,
+          },
+        };
+        await pumpTasksTab(tester);
+        await openEdit(tester, 't1');
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('task-target-result')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        String result() => tester
+            .widget<Text>(find.byKey(const Key('task-target-result')))
+            .data!;
+        // 08:00–20:00 every 45 min is 17 reminders; a typed 15 means 15 needed.
+        expect(result(), contains('only at 15 of 17'));
+        expect(result(), contains('just 9'));
+
+        // Clearing the field switches back to the majority rule.
+        await tester.enterText(find.byKey(const Key('task-target')), '');
+        await tester.pumpAndSettle();
+        expect(result(), contains('9 of 17'));
+        await saveEdit(tester);
+
+        final recurrence =
+            gateway.docs['users/u/tasks/t1']!['recurrence']
+                as Map<String, dynamic>;
+        expect(recurrence['intervalMinutes'], 45);
+        expect(recurrence['targetPerDay'], isNull);
+      },
+    );
 
     testWidgets(
       'new task takes suggested and custom categories; they persist',
@@ -1533,36 +1793,6 @@ void main() {
       await tester.tap(find.byKey(const Key('progress-cat-health')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('progress-card-t3')), findsOneWidget);
-    });
-
-    testWidgets('Change deadline recomputes the duration from the start date', (
-      tester,
-    ) async {
-      await pumpTasksTab(tester);
-
-      // t1 runs 2026-07-13 + 7 days → ends 2026-07-19.
-      Finder inTile(String text) => find.descendant(
-        of: find.byKey(const ValueKey('task-tile-t1')),
-        matching: find.textContaining(text),
-      );
-      expect(inTile('→ 2026-07-19 · 7 days'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('task-menu-t1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Change deadline'));
-      await tester.pumpAndSettle();
-
-      // Date picker opens on the current deadline; move it to July 25.
-      await tester.tap(find.text('25'));
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-
-      expect(gateway.docs['users/u/tasks/t1']!['durationDays'], 13);
-      expect(inTile('→ 2026-07-25 · 13 days'), findsOneWidget);
-      expect(
-        find.textContaining('Deadline moved to 2026-07-25'),
-        findsOneWidget,
-      );
     });
 
     testWidgets('Settings → Archived tasks lists, restores and deletes', (

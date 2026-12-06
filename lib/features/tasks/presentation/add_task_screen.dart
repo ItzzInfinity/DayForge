@@ -3,14 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../services/notifications/reminder_scheduler.dart' show parseHhMm;
+import '../../daily/providers.dart';
 import '../../settings/providers.dart';
 import '../domain/recurrence.dart';
 import '../domain/rollover.dart';
 import '../domain/task.dart';
 import '../providers.dart';
 
+/// The new-task form, and — when [task] is given — the same form pre-filled
+/// to edit that task, so every option can be changed in one place.
 class AddTaskScreen extends ConsumerStatefulWidget {
-  const AddTaskScreen({super.key});
+  const AddTaskScreen({super.key, this.task});
+
+  final Task? task;
+
+  bool get isEditing => task != null;
 
   @override
   ConsumerState<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -38,6 +46,11 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
     text: (ref.read(appSettingsProvider).value?.defaultDurationDays ?? 21)
         .toString(),
   );
+
+  /// Edit mode, intraday tasks: also re-judge days already logged against the
+  /// (possibly new) target. On by default — a target edited after the fact is
+  /// almost always meant to apply to the days it was too strict for.
+  bool _recalculatePast = true;
 
   /// Once the user types a duration, a late-arriving settings load must not
   /// replace it.
@@ -103,6 +116,83 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
           targetPerDay: int.tryParse(_target.text.trim()),
         )
       : const Recurrence.daily();
+
+  @override
+  void initState() {
+    super.initState();
+    final task = widget.task;
+    if (task == null) return;
+    _title.text = task.title;
+    _description.text = task.description ?? '';
+    _selectedCategories.addAll(task.categories);
+    _startDate = fromDateKey(task.startDate);
+    _duration.text = task.durationDays.toString();
+    // An existing task keeps its own duration whatever Settings resolves to.
+    _durationEdited = true;
+    final reminder = task.reminderTime;
+    if (reminder != null) {
+      final t = parseHhMm(reminder);
+      _reminder = TimeOfDay(hour: t.hour, minute: t.minute);
+    }
+    _completionMode = task.completionMode;
+    final recurrence = task.recurrence;
+    if (recurrence.isIntraday) {
+      _repeatsIntraday = true;
+      final start = parseHhMm(recurrence.startTime);
+      final end = parseHhMm(recurrence.endTime);
+      _windowStart = TimeOfDay(hour: start.hour, minute: start.minute);
+      _windowEnd = TimeOfDay(hour: end.hour, minute: end.minute);
+      _intervalMinutes = recurrence.intervalMinutes;
+      if (!recurrence.usesMajorityRule) {
+        _target.text = recurrence.targetPerDay.toString();
+      }
+    }
+  }
+
+  /// States, in plain numbers, what it takes to complete a day — and warns
+  /// when a custom target is stricter than the majority rule, which is
+  /// easy to do by accident ("15 times a day" typed as the target means
+  /// all 15 are needed, not 8).
+  Widget _targetResult(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final occurrences = _recurrence.occurrencesPerDay;
+    final majority = Recurrence.majorityTarget(occurrences);
+    final custom = int.tryParse(_target.text.trim());
+    final effective = _recurrence.targetPerDay;
+    final stricter = custom != null && effective > majority;
+    final String text;
+    if (custom == null || custom < 1) {
+      text =
+          'The day completes at $majority of $occurrences ticks '
+          '(majority rule).';
+    } else if (custom > occurrences) {
+      text =
+          'Custom target: $custom is more than the $occurrences reminders, '
+          'so all $occurrences are needed. Clear the field to need only '
+          '$majority.';
+    } else if (stricter) {
+      text =
+          'Custom target: the day completes only at $effective of '
+          '$occurrences ticks. Clear the field to need just $majority.';
+    } else {
+      text = 'Custom target: the day completes at $effective of $occurrences.';
+    }
+    return Text(
+      text,
+      key: const Key('task-target-result'),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: stricter || (custom != null && custom > occurrences)
+            ? scheme.error
+            : scheme.onSurfaceVariant,
+        fontWeight: stricter ? FontWeight.w600 : null,
+      ),
+    );
+  }
+
+  /// The gaps offered by the "every…" picker; an edited task's own interval
+  /// (for instance one derived from "N times a day") is always selectable.
+  List<int> get _intervalOptions =>
+      {...intervalChoices, _intervalMinutes}.toList()..sort();
 
   @override
   void dispose() {
@@ -185,6 +275,35 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
     if (picked != null) setState(() => _reminder = picked);
   }
 
+  /// After an edit: today's day is always re-judged against the saved target
+  /// (its flag was decided under the old one); earlier days only if the
+  /// switch is on. A failure here must not undo the saved edit, so it is
+  /// reported rather than thrown.
+  Future<void> _recomputeLogs(Task task) async {
+    final logs = ref.read(dailyLogRepositoryProvider);
+    if (logs == null) return;
+    final today = toDateKey(ref.read(currentDateProvider));
+    try {
+      await logs.recomputeCompletion(
+        task.id,
+        target: task.targetPerDay,
+        only: (date) => _recalculatePast || date == today,
+      );
+      ref.invalidate(taskLogsProvider(task.id));
+      ref.invalidate(todayLogProvider(task.id));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved, but could not update the days already logged.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final problem = _windowProblem;
@@ -201,19 +320,55 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
       // A typed-but-not-added custom category still counts: pressing Create
       // without hitting "+" should not silently drop it.
       _addCustomCategory(select: true);
-      await repo.create(
-        title: _title.text.trim(),
-        description: _trimmedOrNull(_description),
-        categories: [
-          for (final c in _allCategories())
-            if (_selectedCategories.contains(c)) c,
-        ],
-        startDate: toDateKey(_startDate),
-        durationDays: int.parse(_duration.text.trim()),
-        reminderTime: _reminder == null ? null : _hhmm(_reminder!),
-        recurrence: _recurrence,
-        completionMode: _completionMode,
-      );
+      final categories = [
+        for (final c in _allCategories())
+          if (_selectedCategories.contains(c)) c,
+      ];
+      final durationDays = int.parse(_duration.text.trim());
+      final existing = widget.task;
+      Task? saved;
+      if (existing == null) {
+        await repo.create(
+          title: _title.text.trim(),
+          description: _trimmedOrNull(_description),
+          categories: categories,
+          startDate: toDateKey(_startDate),
+          durationDays: durationDays,
+          reminderTime: _reminder == null ? null : _hhmm(_reminder!),
+          recurrence: _recurrence,
+          completionMode: _completionMode,
+        );
+      } else {
+        saved = await repo.save(
+          existing.copyWith(
+            title: _title.text.trim(),
+            description: () => _trimmedOrNull(_description),
+            categories: categories,
+            startDate: toDateKey(_startDate),
+            durationDays: durationDays,
+            // Intraday tasks take their times from the window.
+            reminderTime: () => _repeatsIntraday || _reminder == null
+                ? null
+                : _hhmm(_reminder!),
+            recurrence: _recurrence,
+            completionMode: _completionMode,
+            // Target-days pins its goal when switched on (the duration
+            // asked for now) and keeps it afterwards, so a rolled-forward
+            // end date never moves it; fixed-window has no goal.
+            targetDays: () => switch (_completionMode) {
+              CompletionMode.fixedWindow => null,
+              CompletionMode.targetDays =>
+                existing.completionMode == CompletionMode.targetDays
+                    ? existing.targetDays
+                    : durationDays,
+            },
+          ),
+        );
+      }
+      final savedTask = saved;
+      if (savedTask != null && savedTask.recurrence.isIntraday) {
+        await _recomputeLogs(savedTask);
+      }
       // The task list stream re-reads on resubscribe; refresh it now so the
       // new task shows immediately even on the polling (Linux) gateway.
       ref.invalidate(tasksProvider);
@@ -221,7 +376,13 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save the task. Try again.')),
+          SnackBar(
+            content: Text(
+              widget.isEditing
+                  ? 'Could not save your changes. Try again.'
+                  : 'Could not save the task. Try again.',
+            ),
+          ),
         );
         setState(() => _busy = false);
       }
@@ -237,7 +398,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
       if (days != null && !_durationEdited) _duration.text = days.toString();
     });
     return Scaffold(
-      appBar: AppBar(title: const Text('New task')),
+      appBar: AppBar(title: Text(widget.isEditing ? 'Edit task' : 'New task')),
       body: Form(
         key: _formKey,
         child: Center(
@@ -506,7 +667,7 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                       border: OutlineInputBorder(),
                                     ),
                                     items: [
-                                      for (final minutes in intervalChoices)
+                                      for (final minutes in _intervalOptions)
                                         DropdownMenuItem(
                                           value: minutes,
                                           child: Text(
@@ -529,16 +690,13 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                 TextFormField(
                                   key: const Key('task-target'),
                                   controller: _target,
-                                  decoration: InputDecoration(
-                                    labelText: 'Ticks needed per day',
+                                  decoration: const InputDecoration(
+                                    labelText:
+                                        'Ticks needed per day (optional)',
                                     helperText:
-                                        'Leave empty for the majority rule: '
-                                        '${Recurrence.majorityTarget(_recurrence.occurrencesPerDay)}'
-                                        ' of ${_recurrence.occurrencesPerDay} '
-                                        'completes the day. Set '
-                                        '${_recurrence.occurrencesPerDay} to '
-                                        'require them all.',
-                                    border: const OutlineInputBorder(),
+                                        'Leave empty for the majority rule '
+                                        '(more than half).',
+                                    border: OutlineInputBorder(),
                                   ),
                                   keyboardType: TextInputType.number,
                                   onChanged: (_) => setState(() {}),
@@ -552,6 +710,25 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                                     return null;
                                   },
                                 ),
+                                const SizedBox(height: 8),
+                                _targetResult(context),
+                                if (widget.isEditing)
+                                  SwitchListTile(
+                                    key: const Key('task-recalculate-past'),
+                                    contentPadding: EdgeInsets.zero,
+                                    title: const Text(
+                                      'Recalculate days already logged',
+                                    ),
+                                    subtitle: const Text(
+                                      'Re-check past days against this '
+                                      'target, so earlier days with enough '
+                                      'ticks count as done. Today is always '
+                                      'updated.',
+                                    ),
+                                    value: _recalculatePast,
+                                    onChanged: (v) =>
+                                        setState(() => _recalculatePast = v),
+                                  ),
                                 const SizedBox(height: 8),
                                 if (_windowProblem != null)
                                   Text(
@@ -600,7 +777,9 @@ class _AddTaskScreenState extends ConsumerState<AddTaskScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Create task'),
+                        : Text(
+                            widget.isEditing ? 'Save changes' : 'Create task',
+                          ),
                   ),
                 ],
               ),

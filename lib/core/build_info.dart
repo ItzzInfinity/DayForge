@@ -7,12 +7,12 @@
 class BuildInfo {
   const BuildInfo._();
 
-  /// Marketing version, e.g. `1.4.0`. The default is what a build started
+  /// Marketing version, e.g. `1.5.0`. The default is what a build started
   /// straight from `flutter run` reports; it must match pubspec.yaml
   /// (test/version_sync_test.dart fails when it drifts).
   static const version = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '1.4.0',
+    defaultValue: '1.5.0',
   );
 
   /// Commit count + short sha (+ `.dirty<timestamp>` when built from an
